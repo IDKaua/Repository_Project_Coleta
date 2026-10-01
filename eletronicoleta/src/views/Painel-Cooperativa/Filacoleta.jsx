@@ -1,91 +1,124 @@
 import React, { forwardRef } from "react";
+import {
+  BOTAO_EXCLUIR,
+  BOTAO_NOVO,
+  CABECALHO_CARTAO,
+  CARTAO_PAINEL,
+  CELULA,
+  CELULA_CABECALHO,
+  COR_DO_PORTE,
+  CORES_DA_ETIQUETA,
+  ETIQUETA,
+  ETIQUETA_CARTAO,
+  ETIQUETA_ID,
+  TABELA,
+  TITULO_CARTAO,
+} from "./estilos";
 
-const FilaColetas = forwardRef(({ coletas, onSelectColeta, onFinalizar, onExcluir }, ref) => (
-  <section className="painel-card" ref={ref}>
-    <div className="card-header-tag">
-      <i className="fas fa-truck"></i>
-      <h3>FILA DE COLETAS A RECEBER</h3>
-      <span className="card-badge">Atribuição e Porte</span>
+const COLUNAS = [
+  "ID Solicitação",
+  "Tipo Equipamento",
+  "Quantidade",
+  "Porte (Triagem)",
+  "Ação",
+];
+
+/**
+ * Lista das coletas solicitadas pelos moradores, com a ação disponível para
+ * cada uma conforme o estágio em que está:
+ *
+ *   Pendente      -> botão para atribuir um coletor
+ *   Em andamento  -> aviso de que já existe coletor a caminho
+ *   Concluída     -> etiqueta verde, sem ação
+ *
+ * Recebe uma ref porque o painel rola até esta lista depois de atribuir um
+ * coletor, para a cooperativa ver o resultado da ação.
+ *
+ * @param {Array}    coletas        Coletas já formatadas pelo painel.
+ * @param {Function} onSelectColeta Inicia a atribuição de coletor.
+ * @param {Function} onExcluir      Exclui a coleta.
+ */
+const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => (
+  <section className={CARTAO_PAINEL} ref={ref}>
+    <div className={CABECALHO_CARTAO}>
+      <i className="fas fa-truck text-base text-eco-600"></i>
+      <h3 className={TITULO_CARTAO}>Fila de Coletas a Receber</h3>
+      <span className={ETIQUETA_CARTAO}>Atribuição e Porte</span>
     </div>
-    <div className="table-wrapper">
-      <table className="painel-table">
+
+    <div className="overflow-x-auto">
+      <table className={TABELA}>
         <thead>
           <tr>
-            <th>ID Solicitação</th>
-            <th>Tipo Equipamento</th>
-            <th>Quantidade</th>
-            <th>Porte (Triagem)</th>
-            <th>Ação</th>
+            {COLUNAS.map((coluna) => (
+              <th key={coluna} className={CELULA_CABECALHO}>
+                {coluna}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody>
-          {coletas.map((c) => (
-            <tr key={c.id}>
-              <td>
-                <span className="id-badge">#{c.id}</span>
-              </td>
-              <td>{c.tipoEquipamento}</td>
-              <td>{c.quantidade}</td>
-              <td>
-                <span className={`porte-tag porte-${c.porte?.toLowerCase()}`}>
-                  {c.porte}
-                </span>
-              </td>
-              <td>
-                <div className="coleta-acoes" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  
-                  {/* VERIFICAÇÃO DE STATUS ALTERADA AQUI */}
-                  {c.status === "Pendente" ? (
-                    <button
-                      className="btn-novo"
-                      onClick={() => onSelectColeta(c.id)}
-                      style={{ background: "#438e44" }}
-                    >
-                      Atribuir Coletor
-                    </button>
-                  ) : c.status === "Em andamento" ? (
-                    <span
-                      style={{
-                        backgroundColor: "#fef3c7", // Fundo amarelo bem clarinho
-                        color: "#f59e0b",         // Texto Laranja-Amarelado solicitado
-                        padding: "8px 12px",
-                        borderRadius: "8px",
-                        fontWeight: "bold",
-                        fontSize: "12px",
-                        display: "inline-block",
-                        textAlign: "center"
-                      }}
-                    >
-                    Coleta em Andamento
-                    </span>
-                  ) : (
-                    <span
-                      className="porte-tag porte-pequeno"
-                      style={{ background: "#2ecc71", color: "#fff" }}
-                    >
-                      {c.status}
-                    </span>
-                  )}
 
-                  <button
-                    className="btn-excluir-coleta"
-                    title="Excluir coleta"
-                    onClick={() => {
-                      if (window.confirm(`Deseja excluir a coleta #${c.id}?`)) {
-                        onExcluir(c.id);
-                      }
-                    }}
-                  >
-                    <i className="fas fa-trash" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
+        <tbody>
+          {coletas.map((coleta) => {
+            const corDoPorte =
+              COR_DO_PORTE[coleta.porte?.toLowerCase()] ?? CORES_DA_ETIQUETA.verde;
+
+            return (
+              <tr key={coleta.id} className="hover:bg-[#f9fafb]">
+                <td className={CELULA}>
+                  <span className={ETIQUETA_ID}>#{coleta.id}</span>
+                </td>
+
+                <td className={CELULA}>{coleta.tipoEquipamento}</td>
+                <td className={CELULA}>{coleta.quantidade}</td>
+
+                <td className={CELULA}>
+                  <span className={`${ETIQUETA} ${corDoPorte}`}>{coleta.porte}</span>
+                </td>
+
+                <td className={CELULA}>
+                  <div className="flex items-center justify-center gap-2.5">
+                    {coleta.status === "Pendente" ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectColeta(coleta.id)}
+                        className={BOTAO_NOVO}
+                      >
+                        Atribuir Coletor
+                      </button>
+                    ) : coleta.status === "Em andamento" ? (
+                      <span className="inline-block rounded-lg bg-[#fef3c7] px-3 py-2 text-center text-xs font-bold text-[#f59e0b]">
+                        Coleta em Andamento
+                      </span>
+                    ) : (
+                      <span className={`${ETIQUETA} bg-[#2ecc71] text-white`}>
+                        {coleta.status}
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      title="Excluir coleta"
+                      onClick={() => {
+                        if (window.confirm(`Deseja excluir a coleta #${coleta.id}?`)) {
+                          onExcluir(coleta.id);
+                        }
+                      }}
+                      className={BOTAO_EXCLUIR}
+                    >
+                      <i className="fas fa-trash" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   </section>
 ));
+
+FilaColetas.displayName = "FilaColetas";
 
 export default FilaColetas;

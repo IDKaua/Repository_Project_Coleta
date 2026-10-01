@@ -1,107 +1,124 @@
 import React, { useState, useEffect, forwardRef } from "react";
+import Campo from "../../components/FormCampo/Formulario";
+import { requisitar, rotas } from "../../services/api";
+import { lerUsuarioLogado } from "../../services/autenticacao";
+import {
+  BOTAO_CANCELAR,
+  BOTAO_NOVO,
+  CABECALHO_CARTAO,
+  CARTAO_PAINEL,
+  CELULA,
+  CELULA_CABECALHO,
+  COR_DO_NIVEL,
+  CORES_DA_ETIQUETA,
+  ETIQUETA,
+  TABELA,
+  TITULO_CARTAO,
+} from "./estilos";
 
-export const ListaColetores = forwardRef(({ onSelect, estaAtribuindo, onCancelar }, ref) => {
-  const [coletores, setColetores] = useState([
-    {
-      id: 1,
-      nome: "Carlos Silva",
-      cpf: "123.456.789-00",
-      email: "carlos@email.com",
-      status: "Ativo",
-      placaVeiculo: "ABC-1234",
-      cnh: "123456",
-    },
-    {
-      id: 2,
-      nome: "Ana Souza",
-      cpf: "987.654.321-00",
-      email: "ana@email.com",
-      status: "Em Rota",
-      placaVeiculo: "XYZ-5678",
-      cnh: "789012",
-    },
-    {
-      id: 3,
-      nome: "João Ferreira",
-      cpf: "456.123.789-00",
-      email: "joao@email.com",
-      status: "Inativo",
-      placaVeiculo: "DEF-9012",
-      cnh: "345678",
-    },
-  ]);
+/* Coletores de exemplo, exibidos enquanto a API não responde ou quando a
+   cooperativa ainda não cadastrou ninguém.
+   ATENÇÃO: são os mesmos nomes e CPFs que o back-end cria automaticamente em
+   ColetaController.atribuirColetor — dado de teste que acabou em produção. */
+const COLETORES_DE_EXEMPLO = [
+  { id: 1, nome: "Carlos Silva", cpf: "123.456.789-00", email: "carlos@email.com", status: "Ativo", placaVeiculo: "ABC-1234", cnh: "123456" },
+  { id: 2, nome: "Ana Souza", cpf: "987.654.321-00", email: "ana@email.com", status: "Em Rota", placaVeiculo: "XYZ-5678", cnh: "789012" },
+  { id: 3, nome: "João Ferreira", cpf: "456.123.789-00", email: "joao@email.com", status: "Inativo", placaVeiculo: "DEF-9012", cnh: "345678" },
+];
 
-  const usuarioLogado = JSON.parse(localStorage.getItem("usuarioLogado"));
+/* Contêineres exibidos na terceira lista.
+   ATENÇÃO: dado fixo — o back-end não tem entidade de contêiner ainda. */
+const CONTEINERES_DE_EXEMPLO = [
+  { id: 1, local: "Rua das Flores, 120 — Maceió", capacidade: "500 kg", nivel: "Médio" },
+  { id: 2, local: "Av. Fernandes Lima, 340 — Maceió", capacidade: "1000 kg", nivel: "Cheio" },
+];
 
-  const [mostrarForm, setMostrarForm] = useState(false);
-  const [formData, setFormData] = useState({
-    nome: "",
-    cpf: "",
-    email: "",
-  });
+/** Situação do coletor → cor da etiqueta. */
+const COR_DO_STATUS = {
+  Ativo: CORES_DA_ETIQUETA.verde,
+  "Em Rota": CORES_DA_ETIQUETA.ambar,
+};
 
-  const formatarCPF = (value) => {
-    return value
-      .replace(/\D/g, "")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-  };
+/** Quantidade de dígitos de um CPF, usada na validação. */
+const DIGITOS_DO_CPF = 11;
 
-  const validarCPF = (cpf) => {
-    const limpo = cpf.replace(/\D/g, "");
-    return limpo.length === 11;
-  };
+/** Aplica a máscara de CPF: 000.000.000-00. */
+const formatarCPF = (valor) =>
+  valor
+    .replace(/\D/g, "")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 
-  const carregarColetores = async () => {
-    if (!usuarioLogado || usuarioLogado.tipoUsuario !== "COOPERATIVA") return;
+/**
+ * Lista de coletores da cooperativa.
+ *
+ * Tem dois modos. No normal, permite cadastrar um coletor novo. No modo de
+ * atribuição — ativado quando a cooperativa escolhe uma coleta da fila — as
+ * linhas viram botões: clicar num coletor ativo o designa para aquela coleta.
+ *
+ * @param {Function} onSelect       Recebe o coletor escolhido na atribuição.
+ * @param {boolean}  estaAtribuindo Indica que a tela está em modo de atribuição.
+ * @param {Function} onCancelar     Sai do modo de atribuição.
+ */
+export const ListaColetores = forwardRef(
+  ({ onSelect, estaAtribuindo, onCancelar }, ref) => {
+    const [coletores, setColetores] = useState(COLETORES_DE_EXEMPLO);
+    const [mostrarFormulario, setMostrarFormulario] = useState(false);
+    const [formData, setFormData] = useState({ nome: "", cpf: "", email: "" });
 
-    try {
-      const res = await fetch(
-        `http://localhost:8080/api/cooperativas/${usuarioLogado.id}/meus-coletores`
-      );
+    const usuarioLogado = lerUsuarioLogado();
+    const idDaCooperativa = usuarioLogado?.id;
 
-      if (res.ok) {
-        const dados = await res.json();
+    /**
+     * Busca os coletores desta cooperativa.
+     * Se a API não devolver nenhum, os exemplos continuam na tela para ela não
+     * ficar vazia durante a demonstração.
+     */
+    useEffect(() => {
+      if (!idDaCooperativa || usuarioLogado?.tipoUsuario !== "COOPERATIVA") return;
 
-        if (dados && dados.length > 0) {
-          const mapeados = dados.map((col) => ({
-            id: col.id,
-            nome: col.nome,
-            cpf: col.documento || "",
-            email: col.email || "",
-            status: "Ativo",
-            placaVeiculo: col.placaVeiculo || "ABC-1234",
-            cnh: col.cnh || "123456",
-          }));
+      const carregarColetores = async () => {
+        try {
+          const dados = await requisitar(rotas.coletoresDaCooperativa(idDaCooperativa));
 
-          setColetores(mapeados);
+          if (Array.isArray(dados) && dados.length > 0) {
+            setColetores(
+              dados.map((coletor) => ({
+                id: coletor.id,
+                nome: coletor.nome,
+                cpf: coletor.documento || "",
+                email: coletor.email || "",
+                status: "Ativo",
+                placaVeiculo: coletor.placaVeiculo || "ABC-1234",
+                cnh: coletor.cnh || "123456",
+              }))
+            );
+          }
+        } catch (erro) {
+          console.error("Erro ao carregar os coletores:", erro);
         }
+      };
+
+      carregarColetores();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [idDaCooperativa]);
+
+    /** Cadastra um coletor novo vinculado a esta cooperativa. */
+    const handleSalvar = async (evento) => {
+      evento.preventDefault();
+
+      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
+        alert("Por favor, insira um CPF válido com 11 dígitos.");
+        return;
       }
-    } catch (err) {
-      console.error("Erro ao carregar coletores:", err);
-    }
-  };
 
-  useEffect(() => {
-    carregarColetores();
-  }, [usuarioLogado?.id]);
-
-  const handleSalvar = async (e) => {
-    e.preventDefault();
-
-    if (!validarCPF(formData.cpf)) {
-      alert("Por favor, insira um CPF válido com 11 dígitos.");
-      return;
-    }
-
-    if (usuarioLogado && usuarioLogado.id) {
-      // Remove formatação do CPF (pontos e hífens)
-      const cpfLimpo = formData.cpf.replace(/\D/g, "");
-
+      /* ATENÇÃO: a senha e os dados do veículo são fixos porque o formulário
+         não os pede. Todo coletor nasce com a mesma senha conhecida — item a
+         corrigir junto com a autenticação do back-end. */
       const novoColetor = {
         nome: formData.nome,
-        documento: cpfLimpo,
+        documento: formData.cpf.replace(/\D/g, ""),
         email: formData.email,
         senha: "senhaColetor123",
         telefone: "82999999999",
@@ -111,260 +128,211 @@ export const ListaColetores = forwardRef(({ onSelect, estaAtribuindo, onCancelar
       };
 
       try {
-        const res = await fetch(
-          `http://localhost:8080/api/cooperativas/${usuarioLogado.id}/cadastrar-coletor`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(novoColetor),
-          }
-        );
+        await requisitar(rotas.cadastrarColetor(idDaCooperativa), {
+          metodo: "POST",
+          corpo: novoColetor,
+        });
 
-        if (res.ok) {
-          await carregarColetores();
-          setMostrarForm(false);
-          setFormData({ nome: "", cpf: "", email: "" });
-        } else {
-          const erroMsg = await res.text();
-          alert(erroMsg || "Erro ao cadastrar coletor no backend.");
+        // Recarrega a lista para trazer o id gerado pelo banco.
+        const dados = await requisitar(rotas.coletoresDaCooperativa(idDaCooperativa));
+        if (Array.isArray(dados)) {
+          setColetores(
+            dados.map((coletor) => ({
+              id: coletor.id,
+              nome: coletor.nome,
+              cpf: coletor.documento || "",
+              email: coletor.email || "",
+              status: "Ativo",
+              placaVeiculo: coletor.placaVeiculo || "ABC-1234",
+              cnh: coletor.cnh || "123456",
+            }))
+          );
         }
-      } catch (err) {
-        console.error("Erro ao salvar coletor:", err);
-        alert("Erro ao conectar com o servidor. Verifique se o backend está rodando.");
+
+        setMostrarFormulario(false);
+        setFormData({ nome: "", cpf: "", email: "" });
+      } catch (falha) {
+        console.error("Erro ao salvar o coletor:", falha);
+        alert(falha.message || "Erro ao cadastrar coletor.");
       }
-    } else {
-      const novo = {
-        id: Date.now(),
-        nome: formData.nome,
-        cpf: formData.cpf,
-        email: formData.email,
-        status: "Ativo",
-        placaVeiculo: "ABC-1234",
-        cnh: "123456",
-      };
+    };
 
-      setColetores((prev) => [...prev, novo]);
-      setMostrarForm(false);
-      setFormData({ nome: "", cpf: "", email: "" });
-    }
-  };
+    /** Designa um coletor para a coleta em atribuição. */
+    const selecionarColetor = (coletor) => {
+      if (!estaAtribuindo) return;
 
-  const selecionarColetor = (coletorSelecionado) => {
-    if (!estaAtribuindo) return;
+      if (coletor.status !== "Ativo") {
+        alert(`Este coletor não está disponível. Status: ${coletor.status}`);
+        return;
+      }
 
-    if (coletorSelecionado.status !== "Ativo") {
-      alert(
-        "Este coletor não está disponível. Status: " +
-          coletorSelecionado.status
+      // Marca como "Em Rota" na hora, para a lista refletir a ação de imediato.
+      setColetores((anteriores) =>
+        anteriores.map((c) =>
+          c.id === coletor.id ? { ...c, status: "Em Rota" } : c
+        )
       );
-      return;
-    }
 
-    setColetores((prev) =>
-      prev.map((c) =>
-        c.id === coletorSelecionado.id
-          ? { ...c, status: "Em Rota" }
-          : c
-      )
-    );
+      onSelect(coletor);
+    };
 
-    onSelect(coletorSelecionado);
-  };
+    return (
+      <section className={CARTAO_PAINEL} ref={ref}>
+        <div className={CABECALHO_CARTAO}>
+          <i className="fas fa-users text-base text-eco-600"></i>
 
-  return (
-    <section className="painel-card" ref={ref}>
-      <div className="card-header-tag">
-        <i className="fas fa-users"></i>
+          <h3 className={TITULO_CARTAO}>
+            {estaAtribuindo
+              ? "Selecione um coletor ativo"
+              : "Lista de coletores da cooperativa"}
+          </h3>
 
-        <h3>
-          {estaAtribuindo
-            ? "SELECIONE UM COLETOR ATIVO"
-            : "LISTA DE COLETORES DA COOPERATIVA"}
-        </h3>
-
-        {!estaAtribuindo && (
-          <button
-            className="btn-novo"
-            onClick={() => setMostrarForm(!mostrarForm)}
-          >
-            <i className="fas fa-plus"></i>{" "}
-            {mostrarForm ? "Fechar" : "Novo Coletor"}
-          </button>
-        )}
-
-        {estaAtribuindo && onCancelar && (
-          <button
-            className="btn-cancelar"
-            onClick={onCancelar}
-          >
-            <i className="fas fa-times"></i> Cancelar
-          </button>
-        )}
-      </div>
-
-      {mostrarForm && !estaAtribuindo && (
-        <div
-          className="form-cadastro-container"
-          style={{
-            background: "#f9fafb",
-            padding: "20px",
-            borderRadius: "12px",
-            border: "1px solid #e5e7eb",
-            marginBottom: "20px",
-          }}
-        >
-          <form onSubmit={handleSalvar}>
-            <div
-              style={{
-                display: "flex",
-                gap: "15px",
-                flexWrap: "wrap",
-              }}
+          {!estaAtribuindo && (
+            <button
+              type="button"
+              onClick={() => setMostrarFormulario(!mostrarFormulario)}
+              className={BOTAO_NOVO}
             >
-              <div className="campo-form-end">
-                <label>Nome Completo</label>
-                <input
-                  type="text"
+              <i className="fas fa-plus"></i>{" "}
+              {mostrarFormulario ? "Fechar" : "Novo Coletor"}
+            </button>
+          )}
+
+          {estaAtribuindo && onCancelar && (
+            <button type="button" onClick={onCancelar} className={BOTAO_CANCELAR}>
+              <i className="fas fa-times"></i> Cancelar
+            </button>
+          )}
+        </div>
+
+        {/* ---------- Cadastro de coletor ---------- */}
+        {mostrarFormulario && !estaAtribuindo && (
+          <div className="mb-5 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5">
+            <form onSubmit={handleSalvar}>
+              <div className="flex flex-wrap gap-4">
+                <Campo
+                  label="Nome Completo"
+                  name="nome"
                   required
                   value={formData.nome}
-                  onChange={(e) =>
-                    setFormData({ ...formData, nome: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
                 />
-              </div>
 
-              <div className="campo-form-end">
-                <label>CPF</label>
-                <input
-                  type="text"
+                <Campo
+                  label="CPF"
+                  name="cpf"
                   required
                   maxLength="14"
                   placeholder="000.000.000-00"
                   value={formData.cpf}
                   onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      cpf: formatarCPF(e.target.value),
-                    })
+                    setFormData({ ...formData, cpf: formatarCPF(e.target.value) })
                   }
                 />
-              </div>
 
-              <div className="campo-form-end">
-                <label>E-mail</label>
-                <input
+                <Campo
+                  label="E-mail"
+                  name="email"
                   type="email"
                   required
                   value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 />
               </div>
-            </div>
 
-            <button
-              type="submit"
-              className="btn-novo"
-              style={{
-                width: "100%",
-                justifyContent: "center",
-                marginTop: "15px",
-              }}
-            >
-              SALVAR COLETOR
-            </button>
-          </form>
-        </div>
-      )}
+              <button type="submit" className={`${BOTAO_NOVO} mt-4 w-full`}>
+                Salvar Coletor
+              </button>
+            </form>
+          </div>
+        )}
 
-      <div className="table-wrapper">
-        <table className="painel-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>CPF</th>
-              <th>Email</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {coletores.map((coletor) => (
-              <tr
-                key={coletor.id}
-                onClick={() => selecionarColetor(coletor)}
-                style={{
-                  cursor:
-                    estaAtribuindo && coletor.status === "Ativo"
-                      ? "pointer"
-                      : "default",
-                }}
-              >
-                <td>{coletor.nome}</td>
-                <td>{formatarCPF(coletor.cpf)}</td>
-                <td>{coletor.email}</td>
-                <td>
-                  <span
-                    className={`nivel-tag ${
-                      coletor.status === "Ativo"
-                        ? "nivel-baixo"
-                        : coletor.status === "Em Rota"
-                        ? "nivel-medio"
-                        : "nivel-cheio"
-                    }`}
-                  >
-                    {coletor.status}
-                  </span>
-                </td>
+        <div className="overflow-x-auto">
+          <table className={TABELA}>
+            <thead>
+              <tr>
+                {["Nome", "CPF", "Email", "Status"].map((coluna) => (
+                  <th key={coluna} className={CELULA_CABECALHO}>
+                    {coluna}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-});
+            </thead>
 
+            <tbody>
+              {coletores.map((coletor) => {
+                const podeSerEscolhido = estaAtribuindo && coletor.status === "Ativo";
+
+                return (
+                  <tr
+                    key={coletor.id}
+                    onClick={() => selecionarColetor(coletor)}
+                    className={`hover:bg-[#f9fafb] ${podeSerEscolhido ? "cursor-pointer" : "cursor-default"}`}
+                  >
+                    <td className={CELULA}>{coletor.nome}</td>
+                    <td className={CELULA}>{formatarCPF(coletor.cpf)}</td>
+                    <td className={CELULA}>{coletor.email}</td>
+                    <td className={CELULA}>
+                      <span
+                        className={`${ETIQUETA} ${COR_DO_STATUS[coletor.status] ?? CORES_DA_ETIQUETA.vermelho}`}
+                      >
+                        {coletor.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
+);
+
+ListaColetores.displayName = "ListaColetores";
+
+/**
+ * Lista dos contêineres de coleta espalhados pela cidade, com o nível de
+ * enchimento de cada um.
+ */
 export const ListaConteineres = () => (
-  <section className="painel-card">
-    <div className="card-header-tag">
-      <i className="fas fa-box"></i>
-      <h3>LISTA DE CONTÊINERES CADASTRADOS</h3>
+  <section className={CARTAO_PAINEL}>
+    <div className={CABECALHO_CARTAO}>
+      <i className="fas fa-box text-base text-eco-600"></i>
+      <h3 className={TITULO_CARTAO}>Lista de contêineres cadastrados</h3>
 
-      <button className="btn-novo">
+      <button type="button" className={BOTAO_NOVO}>
         <i className="fas fa-plus"></i> Novo Contêiner
       </button>
     </div>
 
-    <div className="table-wrapper">
-      <table className="painel-table">
+    <div className="overflow-x-auto">
+      <table className={TABELA}>
         <thead>
           <tr>
-            <th>Localização</th>
-            <th>Capacidade</th>
-            <th>Nível</th>
+            {["Localização", "Capacidade", "Nível"].map((coluna) => (
+              <th key={coluna} className={CELULA_CABECALHO}>
+                {coluna}
+              </th>
+            ))}
           </tr>
         </thead>
 
         <tbody>
-          <tr>
-            <td>Rua das Flores, 120 — Maceió</td>
-            <td>500 kg</td>
-            <td>
-              <span className="nivel-tag nivel-medio">Médio</span>
-            </td>
-          </tr>
-
-          <tr>
-            <td>Av. Fernandes Lima, 340 — Maceió</td>
-            <td>1000 kg</td>
-            <td>
-              <span className="nivel-tag nivel-cheio">Cheio</span>
-            </td>
-          </tr>
+          {CONTEINERES_DE_EXEMPLO.map((conteiner) => (
+            <tr key={conteiner.id} className="hover:bg-[#f9fafb]">
+              <td className={CELULA}>{conteiner.local}</td>
+              <td className={CELULA}>{conteiner.capacidade}</td>
+              <td className={CELULA}>
+                <span
+                  className={`${ETIQUETA} ${COR_DO_NIVEL[conteiner.nivel.toLowerCase()] ?? CORES_DA_ETIQUETA.verde}`}
+                >
+                  {conteiner.nivel}
+                </span>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

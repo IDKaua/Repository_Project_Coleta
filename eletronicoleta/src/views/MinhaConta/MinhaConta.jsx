@@ -2,124 +2,154 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import pontosService from "../../services/pontosService";
-import "./MinhaConta.css";
+import { lerUsuarioLogado } from "../../services/autenticacao";
+import { rotas } from "../../services/api";
+import MenuLateral from "../../components/MenuLateral/MenuLateral";
 
 import MeuPerfil from "./MeuPerfil";
 import MeusEnderecos from "./Meusenderecos";
 import HistoricoColetas from "./HistoricoColeta";
 
-// Removemos a importação do SolicitarColeta porque não vamos mais renderizar ele aqui dentro
-// import SolicitarColeta from "../SolicitarColeta/SolicitarColeta"; 
-
-const menuItems = [
-  { key: "perfil",    label: "Meu Perfil",           icon: "fas fa-user"           },
-  { key: "enderecos", label: "Meus Endereços",       icon: "fas fa-map-marker-alt" },
-  { key: "historico", label: "Histórico de Coletas", icon: "fas fa-table"          },
-  { key: "solicitar", label: "Solicitar Coleta",     icon: "fas fa-plus"           } // Mantivemos o botão no menu
+/**
+ * Itens do menu lateral.
+ * "Solicitar Coleta" não é um painel: leva para outra rota, por isso tem `rota`.
+ */
+const ITENS_DO_MENU = [
+  { chave: "perfil", rotulo: "Meu Perfil", icone: "fas fa-user" },
+  { chave: "enderecos", rotulo: "Meus Endereços", icone: "fas fa-map-marker-alt" },
+  { chave: "historico", rotulo: "Histórico de Coletas", icone: "fas fa-table" },
+  {
+    chave: "solicitar",
+    rotulo: "Solicitar Coleta",
+    icone: "fas fa-plus",
+    rota: "/solicitar-coleta",
+  },
 ];
 
+/** De quanto em quanto tempo a tela procura coletas recém-concluídas. */
+const INTERVALO_DA_CONFERENCIA_MS = 15_000;
+
+/**
+ * Área logada do morador.
+ *
+ * Divide a tela entre um menu lateral fixo e o painel correspondente à aba
+ * escolhida. Enquanto está aberta, confere periodicamente se alguma coleta foi
+ * concluída para creditar os pontos e avisar o usuário.
+ */
 const MinhaConta = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("perfil");
-  const usuarioLogado = JSON.parse(localStorage.getItem("usuarioLogado"));
+  const [abaAtiva, setAbaAtiva] = useState("perfil");
 
+  const usuarioLogado = lerUsuarioLogado();
+  const idDoUsuario = usuarioLogado?.id;
+
+  /**
+   * Credita pontos das coletas que foram concluídas desde a última conferência.
+   *
+   * O crédito é do lado do navegador porque o back-end ainda não tem o conceito
+   * de pontuação; `pontosService` guarda quais coletas já renderam pontos para
+   * não creditar a mesma duas vezes.
+   */
   useEffect(() => {
-    if (!usuarioLogado) return;
+    if (!idDoUsuario) return;
 
-    const verificarColetasFinalizadas = async () => {
+    const conferirColetasConcluidas = async () => {
       try {
-        const response = await fetch("http://localhost:8080/api/coletas/all");
-        if (!response.ok) return;
+        const resposta = await fetch(rotas.listarColetas());
+        if (!resposta.ok) return;
 
-        const coletas = await response.json();
-        
-        // Filtra coletas que:
-        // 1. Estão com status COLETADO
-        // 2. Pertencem a este usuário
-        // 3. Ainda não foram pontuadas no frontend
-        const coletasParaPontuar = coletas.filter(c => 
-          c.status === "COLETADO" && 
-          c.morador?.id === usuarioLogado.id &&
-          !pontosService.jaFoiPontuada(c.id)
+        const coletas = await resposta.json();
+
+        const aPontuar = coletas.filter(
+          (coleta) =>
+            coleta.status === "COLETADO" &&
+            coleta.morador?.id === idDoUsuario &&
+            !pontosService.jaFoiPontuada(coleta.id)
         );
 
-        coletasParaPontuar.forEach(coleta => {
+        aPontuar.forEach((coleta) => {
           const pontosGanhos = pontosService.creditarPontos(coleta);
+
           if (pontosGanhos > 0) {
-            toast.success(`♻️ Coleta #${coleta.id} concluída! Você ganhou +${pontosGanhos} pontos`, {
-              icon: "🌟"
-            });
+            toast.success(
+              `♻️ Coleta #${coleta.id} concluída! Você ganhou +${pontosGanhos} pontos`,
+              { icon: "🌟" }
+            );
           }
         });
-      } catch (error) {
-        console.error("Erro ao verificar pontos:", error);
+      } catch (erro) {
+        console.error("Erro ao conferir pontos das coletas:", erro);
       }
     };
 
-    // Verifica imediatamente ao carregar
-    verificarColetasFinalizadas();
+    conferirColetasConcluidas();
 
-    // Polling a cada 15 segundos
-    const interval = setInterval(verificarColetasFinalizadas, 15000);
+    const intervalo = setInterval(
+      conferirColetasConcluidas,
+      INTERVALO_DA_CONFERENCIA_MS
+    );
 
-    return () => clearInterval(interval);
-  }, [usuarioLogado?.id]);
+    return () => clearInterval(intervalo);
+  }, [idDoUsuario]);
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case "perfil":    return <MeuPerfil />;
-      case "enderecos": return <MeusEnderecos />;
-      case "historico": return <HistoricoColetas />;
-      case "solicitar": return <SolicitarColeta />; // Renderiza o componente de solicitar coleta quando essa aba for clicada
-      default:          return null;
+  /** Painel correspondente à aba selecionada no menu lateral. */
+  const renderizarPainel = () => {
+    switch (abaAtiva) {
+      case "perfil":
+        return <MeuPerfil />;
+      case "enderecos":
+        return <MeusEnderecos />;
+      case "historico":
+        return <HistoricoColetas />;
+      default:
+        return null;
     }
   };
 
+  /** Um item do menu: ou troca a aba, ou navega para outra tela. */
+  const aoClicarNoMenu = (item) => {
+    if (item.rota) {
+      navigate(item.rota);
+      return;
+    }
+    setAbaAtiva(item.chave);
+  };
+
   return (
-    <div className="conta-wrapper">
-      <div className="conta-layout">
+    /* A fonte é declarada aqui porque a tela usava 'Segoe UI' explicitamente,
+       e não a fonte global. A diferença de métrica entre as duas é pequena,
+       mas suficiente para "Histórico de Coletas" quebrar em duas linhas no
+       menu lateral. */
+    <div
+      className="flex min-h-screen flex-col bg-[#dcf2e3] pt-cabecalho text-carvao-900
+                 font-['Segoe_UI',Roboto,Helvetica,Arial,sans-serif]"
+    >
+      <div className="flex flex-1 flex-col items-stretch md:flex-row md:items-start">
+        {/* Mesmo menu usado no painel da cooperativa */}
+        <MenuLateral
+          itens={ITENS_DO_MENU}
+          ativo={abaAtiva}
+          aoSelecionar={aoClicarNoMenu}
+        />
 
-        {/* Sidebar */}
-        <aside className="conta-sidebar">
-          <div className="sidebar-logo">
-            <i className="fas fa-recycle sidebar-leaf"></i>
-            <span className="sidebar-brand">EcoTech</span>
+        {/* ==================== PAINEL ==================== */}
+        <div className="flex flex-1 flex-col items-center px-9 pb-[50px] pt-8">
+          <div className="mb-2.5 flex w-full max-w-[800px] items-center gap-2 text-[13px] text-[#6b7280]">
+            <span
+              onClick={() => navigate("/home")}
+              className="cursor-pointer font-semibold text-eco-600 hover:opacity-75"
+            >
+              Início
+            </span>
+            <i className="fas fa-chevron-right text-[10px] text-[#d1d5db]"></i>
+            <span>Minha Conta</span>
           </div>
 
-          <p className="sidebar-section-label">OPERAÇÕES</p>
+          <h1 className="mb-6 w-full max-w-[800px] text-center text-[1.75rem] font-extrabold uppercase tracking-[3px] text-carvao-800">
+            Minha Conta
+          </h1>
 
-          <nav className="sidebar-nav">
-            {menuItems.map((item) => (
-              <button
-                key={item.key}
-                className={`sidebar-item ${activeTab === item.key ? "active" : ""}`}
-                // SE O BOTÃO FOR O DE SOLICITAR, NAVEGA PARA A ROTA. SE NÃO, APENAS TROCA A ABA DO PAINEL.
-                onClick={() => {
-                  if (item.key === "solicitar") {
-                    navigate("/solicitar-coleta");
-                  } else {
-                    setActiveTab(item.key);
-                  }
-                }}
-              >
-                <i className={item.icon}></i>
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        {/* Conteúdo */}
-        <div className="conta-content">
-          <div className="conta-breadcrumb">
-            <span className="breadcrumb-link" onClick={() => navigate("/home")}>Início</span>
-            <i className="fas fa-chevron-right breadcrumb-sep"></i>
-            <span className="breadcrumb-current">Minha Conta</span>
-          </div>
-
-          <h1 className="conta-titulo">MINHA CONTA</h1>
-
-          {renderContent()}
+          {renderizarPainel()}
         </div>
       </div>
     </div>

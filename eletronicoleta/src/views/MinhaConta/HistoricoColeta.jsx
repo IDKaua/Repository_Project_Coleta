@@ -1,96 +1,161 @@
 import React, { useState, useEffect } from "react";
 import pontosService from "../../services/pontosService";
+import { lerUsuarioLogado } from "../../services/autenticacao";
+import { rotas } from "../../services/api";
+import { CARTAO, TITULO_SECAO } from "./estilos";
 
+/**
+ * Aparência de cada situação da coleta na tabela.
+ *
+ * O back-end guarda o status como texto livre ("PENDENTE", "EM ANDAMENTO",
+ * "COLETADO"); aqui ele é traduzido para o rótulo, o ícone e as cores da
+ * etiqueta. Se um status novo aparecer, cai no PENDENTE.
+ */
+const APARENCIA_DO_STATUS = {
+  /* ATENÇÃO — única diferença visual proposital nesta tela.
+     O código antigo marcava o pendente com a classe "status-aguardando", que
+     nunca foi escrita no CSS: a etiqueta saía sem cor nenhuma, como se fosse
+     texto solto. Aqui ela recebe o cinza neutro que já existia no arquivo
+     (era a classe .status-cancelado, definida e nunca usada) — distinto do
+     âmbar do "Em Trânsito", para os dois estados não se confundirem. */
+  PENDENTE: {
+    rotulo: "Pendente",
+    icone: "fas fa-clock",
+    classes: "bg-[#f3f4f6] text-[#6b7280]",
+  },
+  "EM ANDAMENTO": {
+    rotulo: "Em Trânsito",
+    icone: "fas fa-truck",
+    classes: "bg-[#fef3c7] text-[#92400e]",
+  },
+  COLETADO: {
+    rotulo: "Entregue",
+    icone: "fas fa-check-circle",
+    classes: "bg-[#d1fae5] text-[#065f46]",
+  },
+};
+
+/* Cabeçalho e células compartilham o alinhamento por coluna: as duas do meio
+   centralizadas e a de pontos à direita. */
+const ALINHAMENTO_POR_COLUNA = ["text-left", "text-center", "text-center", "text-right"];
+
+const COLUNAS = [
+  { titulo: "Data", icone: "fas fa-sort-down" },
+  { titulo: "Itens" },
+  { titulo: "Status", icone: "fas fa-sort" },
+  { titulo: "Pontos" },
+];
+
+/**
+ * Painel "Histórico de Coletas": lista todas as coletas já solicitadas pelo
+ * morador logado, da mais recente para a mais antiga.
+ */
 const HistoricoColetas = () => {
   const [historico, setHistorico] = useState([]);
   const [carregando, setCarregando] = useState(true);
-  const usuarioLogado = JSON.parse(localStorage.getItem("usuarioLogado"));
+
+  const idDoUsuario = lerUsuarioLogado()?.id;
 
   useEffect(() => {
+    if (!idDoUsuario) {
+      setCarregando(false);
+      return;
+    }
+
     const buscarHistorico = async () => {
-      if (!usuarioLogado) return;
       try {
-        const response = await fetch("http://localhost:8080/api/coletas/all");
-        if (response.ok) {
-          const dados = await response.json();
-          // Filtra coletas deste usuário
-          const coletasUsuario = dados.filter(c => c.morador?.id === usuarioLogado.id);
-          
-          // Mapeia para o formato da tabela
-          const formatado = coletasUsuario.map(c => {
-            let statusLabel = "Pendente";
-            let statusCor = "status-aguardando";
-            let icone = "fas fa-clock";
+        const resposta = await fetch(rotas.listarColetas());
+        if (!resposta.ok) return;
 
-            if (c.status === "EM ANDAMENTO") {
-              statusLabel = "Em Trânsito";
-              statusCor = "status-transito";
-              icone = "fas fa-truck";
-            } else if (c.status === "COLETADO") {
-              statusLabel = "Entregue";
-              statusCor = "status-entregue";
-              icone = "fas fa-check-circle";
-            }
+        const coletas = await resposta.json();
 
-            // Calcula pontos para exibir (mesmo que ainda não tenha sido "processado" pelo polling)
-            const pts = c.status === "COLETADO" ? pontosService.calcularPontos(c) : 0;
+        /* A API devolve as coletas de todo mundo — não existe rota por
+           morador —, então a filtragem acontece aqui. */
+        const minhasColetas = coletas
+          .filter((coleta) => coleta.morador?.id === idDoUsuario)
+          .map((coleta) => {
+            const aparencia =
+              APARENCIA_DO_STATUS[coleta.status] ?? APARENCIA_DO_STATUS.PENDENTE;
+
+            // Só coleta concluída rende pontos.
+            const pontos =
+              coleta.status === "COLETADO" ? pontosService.calcularPontos(coleta) : 0;
 
             return {
-              id: c.id,
-              data: c.dataAgendamento || "N/A",
-              itens: c.tipoResiduo || "Resíduos",
-              status: statusLabel,
-              cor: statusCor,
-              icone: icone,
-              pontos: pts > 0 ? `+${pts} PTS` : "0 PTS"
+              id: coleta.id,
+              data: coleta.dataAgendamento || "N/A",
+              itens: coleta.tipoResiduo || "Resíduos",
+              aparencia,
+              pontos: `${pontos > 0 ? "+" : ""}${pontos} PTS`,
             };
-          });
+          })
+          .reverse();
 
-          setHistorico(formatado.reverse()); // Mais recentes primeiro
-        }
-      } catch (error) {
-        console.error("Erro ao buscar histórico:", error);
+        setHistorico(minhasColetas);
+      } catch (erro) {
+        console.error("Erro ao buscar o histórico de coletas:", erro);
       } finally {
-        setCarregando(setCarregando(false));
+        setCarregando(false);
       }
     };
 
     buscarHistorico();
-  }, [usuarioLogado?.id]);
+  }, [idDoUsuario]);
+
+  /** Linha única ocupando a tabela toda, para "carregando" e "lista vazia". */
+  const linhaDeAviso = (texto) => (
+    <tr>
+      <td colSpan={COLUNAS.length} className="p-5 text-center">
+        {texto}
+      </td>
+    </tr>
+  );
 
   return (
-    <div className="conta-card historico-card">
-      <h3 className="dados-titulo">Histórico de Coletas</h3>
+    <div className={CARTAO}>
+      <h3 className={TITULO_SECAO}>Histórico de Coletas</h3>
 
-      <div className="table-wrapper">
-        <table className="historico-table">
+      {/* A rolagem horizontal evita que a tabela quebre o layout em telas estreitas */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th>Data <i className="fas fa-sort-down"></i></th>
-              <th>Itens</th>
-              <th>Status <i className="fas fa-sort"></i></th>
-              <th>Pontos</th>
+              {COLUNAS.map((coluna, indice) => (
+                <th
+                  key={coluna.titulo}
+                  className={`border-b-2 border-[#e5e7eb] px-3.5 py-2.5 text-xs font-bold text-[#4b5563] ${ALINHAMENTO_POR_COLUNA[indice]}`}
+                >
+                  {coluna.titulo} {coluna.icone && <i className={coluna.icone}></i>}
+                </th>
+              ))}
             </tr>
           </thead>
+
           <tbody>
-            {carregando ? (
-              <tr><td colSpan="4" style={{ textAlign: "center", padding: "20px" }}>Carregando histórico...</td></tr>
-            ) : historico.length > 0 ? (
-              historico.map((row, i) => (
-                <tr key={i}>
-                  <td>{row.data}</td>
-                  <td>| {row.itens}</td>
-                  <td>
-                    <span className={`status-badge ${row.cor}`}>
-                      <i className={row.icone}></i> {row.status}
-                    </span>
-                  </td>
-                  <td className="pontos-col">{row.pontos}</td>
-                </tr>
-              ))
-            ) : (
-              <tr><td colSpan="4" style={{ textAlign: "center", padding: "20px" }}>Nenhuma coleta encontrada.</td></tr>
-            )}
+            {carregando
+              ? linhaDeAviso("Carregando histórico...")
+              : historico.length === 0
+              ? linhaDeAviso("Nenhuma coleta encontrada.")
+              : historico.map((linha) => (
+                  <tr key={linha.id} className="hover:bg-[#f9fafb]">
+                    <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-left text-[#374151]">
+                      {linha.data}
+                    </td>
+                    <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-center text-[#374151]">
+                      | {linha.itens}
+                    </td>
+                    <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-center">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-[20px] px-2.5 py-1 text-xs font-bold ${linha.aparencia.classes}`}
+                      >
+                        <i className={linha.aparencia.icone}></i> {linha.aparencia.rotulo}
+                      </span>
+                    </td>
+                    <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-right font-bold text-eco-600">
+                      {linha.pontos}
+                    </td>
+                  </tr>
+                ))}
           </tbody>
         </table>
       </div>

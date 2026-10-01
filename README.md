@@ -28,14 +28,7 @@ Este é o backend do sistema EcoTech, desenvolvido em Java com Spring Boot e con
 * Maven (ou utilizar o "Maven Wrapper" embutido no projeto).
 * IDE de sua preferência (VS Code, IntelliJ, Eclipse).
 
-### Passo a Passo:
-1. Abra o terminal na pasta raiz do projeto backend.
-2. Certifique-se de que o arquivo `src/main/resources/application.properties` possui a URL correta de conexão com o banco de dados Neon (`spring.datasource.url=jdbc:postgresql://...`).
-3. Execute o comando para baixar as dependências e iniciar o servidor:
-   ```bash
-      ./mvnw spring-boot:run
 
-### Aqui estão exemplos de como enviar dados para a API no formato JSON.
 
 1. Cadastrar Usuário (`POST /api/usuarios/cadastrar`)
 

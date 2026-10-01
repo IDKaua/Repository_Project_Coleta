@@ -1,291 +1,310 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
-import "./Header.css";
+import { rotas } from "../../services/api";
+import {
+  EVENTOS,
+  encerrarSessao,
+  lerUsuarioLogado,
+  rotaDoPainel,
+} from "../../services/autenticacao";
 
+/** Itens fixos do menu principal (âncoras das seções da página inicial). */
+const ITENS_DO_MENU = [
+  { rotulo: "Início", ancora: "/home#home" },
+  { rotulo: "Serviços", ancora: "/home#servicos" },
+  { rotulo: "Parceiros", ancora: "/home#parceiros" },
+  { rotulo: "Funções", ancora: "/home#funcoes" },
+  { rotulo: "Campanha", ancora: "/home#campanha" },
+  { rotulo: "Sobre Nós", ancora: "/home#sobre" },
+];
+
+/** De quanto em quanto tempo o menu confere se há coleta em andamento. */
+const INTERVALO_DE_VERIFICACAO_MS = 10_000;
+
+/** Por quanto tempo o atalho de rastreio fica escondido após uma conclusão. */
+const TEMPO_OCULTANDO_RASTREIO_MS = 2 * 60 * 1000;
+
+/** Chave que guarda até quando o atalho de rastreio deve ficar escondido. */
+const CHAVE_RASTREIO_OCULTO = "rastreioOcultoUntil";
+
+/* Classes repetidas entre os links do cabeçalho, extraídas para não poluir o
+   JSX e garantir que todos os itens fiquem visualmente iguais. */
+const CLASSES_LINK_MENU =
+  "relative py-[5px] text-[0.95rem] font-medium text-white no-underline " +
+  "transition-colors duration-300 hover:text-eco-400 " +
+  "after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-0 " +
+  "after:bg-eco-400 after:transition-[width] after:duration-300 after:content-[''] " +
+  "hover:after:w-full";
+
+const CLASSES_AREA_LOGIN =
+  "flex items-center gap-2.5 rounded-[20px] px-[15px] py-2 text-white no-underline " +
+  "transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10";
+
+/**
+ * Cabeçalho fixo exibido em todas as telas.
+ *
+ * Responsabilidades:
+ *  - Mostrar o menu de navegação da página inicial
+ *  - Refletir o estado da sessão (visitante, ou usuário logado com seu perfil)
+ *  - Exibir o atalho de Rastreio enquanto o morador tem uma coleta em andamento
+ */
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const getUsuarioSeguro = () => {
-    try {
-      const user = localStorage.getItem("usuarioLogado");
-
-      if (user && user !== "undefined" && user !== "null") {
-        return JSON.parse(user);
-      }
-    } catch (error) {
-      console.error("Erro ao ler usuário do localStorage:", error);
-      return null;
-    }
-
-    return null;
-  };
-
-  const [usuarioLogado, setUsuarioLogado] = useState(() => getUsuarioSeguro());
+  const [usuarioLogado, setUsuarioLogado] = useState(() => lerUsuarioLogado());
   const [temColetaAtiva, setTemColetaAtiva] = useState(false);
 
-  const verificarColetasAtivas = async (user) => {
-    if (!user || user.tipoUsuario !== "MORADOR") {
+  /**
+   * Verifica se o morador tem alguma coleta ainda não finalizada, para decidir
+   * se o atalho "Rastreio" aparece no menu.
+   *
+   * Só faz sentido para o perfil MORADOR — cooperativa e coletor têm telas
+   * próprias de acompanhamento.
+   *
+   * @param {object|null} usuario Usuário logado no momento da verificação.
+   */
+  const verificarColetasAtivas = async (usuario) => {
+    if (!usuario || usuario.tipoUsuario !== "MORADOR") {
       setTemColetaAtiva(false);
       return;
     }
 
+    // Logo após concluir uma coleta o atalho fica escondido por alguns minutos,
+    // para o morador não ver o rastreio de uma entrega que já acabou.
     try {
-      const ocultoUntil = localStorage.getItem("rastreioOcultoUntil");
+      const ocultoAte = localStorage.getItem(CHAVE_RASTREIO_OCULTO);
 
-      if (ocultoUntil && Date.now() < Number(ocultoUntil)) {
+      if (ocultoAte && Date.now() < Number(ocultoAte)) {
         setTemColetaAtiva(false);
         return;
       }
-    } catch (error) {
-      console.error("Erro ao verificar flag de rastreio:", error);
+    } catch (erro) {
+      console.error("Erro ao ler a marcação de rastreio oculto:", erro);
     }
 
     try {
-      const response = await fetch("http://localhost:8080/api/coletas/all");
+      const resposta = await fetch(rotas.listarColetas());
+      if (!resposta.ok) return;
 
-      if (response.ok) {
-        const coletas = await response.json();
+      const coletas = await resposta.json();
 
-        const coletaAtiva = coletas.find(
-          (c) => c.morador?.id === user.id && c.status !== "COLETADO"
-        );
+      const coletaAtiva = coletas.find(
+        (coleta) => coleta.morador?.id === usuario.id && coleta.status !== "COLETADO"
+      );
 
-        setTemColetaAtiva(!!coletaAtiva);
-      }
-    } catch (error) {
-      console.error("Erro ao verificar coletas:", error);
+      setTemColetaAtiva(Boolean(coletaAtiva));
+    } catch (erro) {
+      console.error("Erro ao verificar coletas em andamento:", erro);
     }
   };
 
+  /**
+   * Liga o cabeçalho aos eventos da aplicação.
+   *
+   * São quatro gatilhos: login/logout, nova coleta, coleta concluída e
+   * mudanças vindas de outra aba do navegador (evento "storage"). Além deles,
+   * uma verificação periódica cobre o caso da cooperativa atribuir ou finalizar
+   * uma coleta enquanto o morador está com a tela aberta.
+   */
   useEffect(() => {
-    const handleUpdate = () => {
-      const user = getUsuarioSeguro();
-      setUsuarioLogado(user);
-      verificarColetasAtivas(user);
+    const aoAtualizarUsuario = () => {
+      const usuario = lerUsuarioLogado();
+      setUsuarioLogado(usuario);
+      verificarColetasAtivas(usuario);
     };
 
-    const handleColetaSolicitada = () => {
+    const aoSolicitarColeta = () => {
+      // Coleta nova: remove a marcação que escondia o atalho de rastreio.
       try {
-        localStorage.removeItem("rastreioOcultoUntil");
-      } catch (error) {
-        console.error("Erro ao remover flag de rastreio:", error);
+        localStorage.removeItem(CHAVE_RASTREIO_OCULTO);
+      } catch (erro) {
+        console.error("Erro ao limpar a marcação de rastreio:", erro);
       }
 
-      const user = getUsuarioSeguro();
-      verificarColetasAtivas(user);
+      verificarColetasAtivas(lerUsuarioLogado());
     };
 
-    const handleColetaConcluida = () => {
+    const aoConcluirColeta = () => {
       try {
         localStorage.setItem(
-          "rastreioOcultoUntil",
-          String(Date.now() + 2 * 60 * 1000)
+          CHAVE_RASTREIO_OCULTO,
+          String(Date.now() + TEMPO_OCULTANDO_RASTREIO_MS)
         );
-      } catch (error) {
-        console.error("Erro ao salvar flag de rastreio:", error);
+      } catch (erro) {
+        console.error("Erro ao salvar a marcação de rastreio:", erro);
       }
 
       setTemColetaAtiva(false);
-
-      const user = getUsuarioSeguro();
-      verificarColetasAtivas(user);
+      verificarColetasAtivas(lerUsuarioLogado());
     };
 
-    window.addEventListener("coletaSolicitada", handleColetaSolicitada);
-    window.addEventListener("coletaConcluida", handleColetaConcluida);
-    window.addEventListener("usuarioAtualizado", handleUpdate);
-    window.addEventListener("storage", handleUpdate);
+    window.addEventListener(EVENTOS.COLETA_SOLICITADA, aoSolicitarColeta);
+    window.addEventListener(EVENTOS.COLETA_CONCLUIDA, aoConcluirColeta);
+    window.addEventListener(EVENTOS.USUARIO_ATUALIZADO, aoAtualizarUsuario);
+    window.addEventListener("storage", aoAtualizarUsuario);
 
-    verificarColetasAtivas(getUsuarioSeguro());
+    /* Primeira verificação, feita assim que o cabeçalho aparece na tela.
+       O ESLint alerta que chamar setState direto dentro do efeito pode causar
+       renderizações em cascata. Aqui isso é aceitável: acontece uma única vez,
+       na montagem, e o dado depende de uma consulta à API — não há como derivá-lo
+       do estado atual. Fica registrado como ponto a revisar quando esta lógica
+       virar um hook próprio (useColetaAtiva). */
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    verificarColetasAtivas(lerUsuarioLogado());
 
-    const interval = setInterval(() => {
-      const user = getUsuarioSeguro();
+    const intervalo = setInterval(() => {
+      const usuario = lerUsuarioLogado();
 
-      if (user && user.tipoUsuario === "MORADOR") {
-        verificarColetasAtivas(user);
+      if (usuario?.tipoUsuario === "MORADOR") {
+        verificarColetasAtivas(usuario);
       }
-    }, 10000);
+    }, INTERVALO_DE_VERIFICACAO_MS);
 
+    // Limpeza: sem isto os ouvintes e o timer continuariam rodando após o
+    // componente sair da tela, causando vazamento de memória.
     return () => {
-      window.removeEventListener("coletaSolicitada", handleColetaSolicitada);
-      window.removeEventListener("coletaConcluida", handleColetaConcluida);
-      window.removeEventListener("usuarioAtualizado", handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
-      clearInterval(interval);
+      window.removeEventListener(EVENTOS.COLETA_SOLICITADA, aoSolicitarColeta);
+      window.removeEventListener(EVENTOS.COLETA_CONCLUIDA, aoConcluirColeta);
+      window.removeEventListener(EVENTOS.USUARIO_ATUALIZADO, aoAtualizarUsuario);
+      window.removeEventListener("storage", aoAtualizarUsuario);
+      clearInterval(intervalo);
     };
   }, []);
 
-   const linkDashboard =
-    usuarioLogado?.tipoUsuario === "COOPERATIVA"
-      ? "/painel-cooperativa"
-      : usuarioLogado?.tipoUsuario === "COLETOR"
-      ? "/coletor"
-      : "/minha-conta";
+  /** Painel correspondente ao perfil de quem está logado. */
+  const linkDoPainel = rotaDoPainel(usuarioLogado);
 
+  /* O coletor não tem tela de perfil separada: o painel dele já mostra os
+     próprios dados, então o avatar aponta para o mesmo lugar. */
   const linkDoPerfil =
     usuarioLogado?.tipoUsuario === "COOPERATIVA"
       ? "/conta-cooperativa"
-      : usuarioLogado?.tipoUsuario === "COLETOR"
-      ? "/coletor"
-      : "/minha-conta";
+      : linkDoPainel;
 
+  /**
+   * Quem já está logado não precisa ver a página inicial nem o login:
+   * ao cair nessas rotas, é levado direto para o painel do seu perfil.
+   */
   useEffect(() => {
-    if (
-      usuarioLogado &&
-      (location.pathname === "/" || location.pathname === "/login")
-    ) {
-      navigate(linkDashboard, { replace: true });
-    }
-  }, [usuarioLogado, location.pathname, navigate, linkDashboard]);
+    const estaEmRotaDeEntrada =
+      location.pathname === "/" || location.pathname === "/login";
 
+    if (usuarioLogado && estaEmRotaDeEntrada) {
+      navigate(linkDoPainel, { replace: true });
+    }
+  }, [usuarioLogado, location.pathname, navigate, linkDoPainel]);
+
+  /** Encerra a sessão e devolve o usuário para a página inicial. */
   const handleLogout = () => {
-    localStorage.removeItem("usuarioLogado");
+    encerrarSessao();
     setUsuarioLogado(null);
     setTemColetaAtiva(false);
-    window.dispatchEvent(new Event("usuarioAtualizado"));
     navigate("/");
   };
 
+  /** Primeiro nome do usuário, usado na saudação do cabeçalho. */
+  const primeiroNome = usuarioLogado?.nome?.split(" ")[0] || "Usuário";
+
   return (
-    <header className="main-header header-glass">
-      <div className="header-container">
-        <Link to="/" className="header-logo">
-          <div className="logo-container">
-            <i className="fas fa-recycle header-logo-icon"></i>
+    <header
+      /* O padding lateral de 5% vinha de uma regra `header { }` solta dentro
+         de Home.css. Como o Vite junta todo o CSS num arquivo só, aquela regra
+         valia em todas as telas, não apenas na inicial. Trazida para cá, o
+         cabeçalho passa a ser dono do próprio espaçamento. */
+      /* z-index 1100 e não 1000: o Leaflet coloca a barra de controles do mapa
+         (os botões + e −) em z-index 1000, o mesmo valor que o cabeçalho tinha.
+         Em caso de empate vence quem vem depois no HTML — e o mapa vem depois —,
+         então os controles passavam por cima do cabeçalho ao rolar a página.
+         Os modais usam 9999 e continuam acima de tudo. */
+      className="fixed left-0 top-0 z-[1100] flex h-20 w-full items-center
+                 justify-between border-b border-white/5 px-[5%]
+                 bg-gradient-to-r from-eco-950/90 to-eco-900/90
+                 backdrop-blur-[15px]"
+    >
+      <div className="mx-auto flex w-full max-w-full items-center justify-between">
+        {/* Logotipo — volta para a página inicial */}
+        <Link
+          to="/"
+          className="text-[1.2rem] font-bold tracking-[1px] text-white no-underline"
+        >
+          <div className="flex items-center gap-3">
+            <i className="fas fa-recycle text-[1.5rem] text-eco-400"></i>
             <span>EcoTech</span>
           </div>
         </Link>
 
-        <div className="header-actions">
-          <nav className="header-nav">
-            <ul>
-              <li>
-                <HashLink smooth to="/home#home">
-                  Início
-                </HashLink>
-              </li>
-              <li>
-                <HashLink smooth to="/home#servicos">
-                  Serviços
-                </HashLink>
-              </li>
-              <li>
-                <HashLink smooth to="/home#parceiros">
-                  Parceiros
-                </HashLink>
-              </li>
-              <li>
-                <HashLink smooth to="/home#funcoes">
-                  Funções
-                </HashLink>
-              </li>
-              <li>
-                <HashLink smooth to="/home#campanha">
-                  Campanha
-                </HashLink>
-              </li>
-              <li>
-                <HashLink smooth to="/home#sobre">
-                  Sobre Nós
-                </HashLink>
-              </li>
+        <div className="-mr-[50px] ml-auto flex items-center gap-2.5">
+          {/* Menu de âncoras da página inicial */}
+          <nav>
+            <ul className="m-0 flex list-none gap-[35px] p-0">
+              {ITENS_DO_MENU.map((item) => (
+                <li key={item.ancora}>
+                  <HashLink smooth to={item.ancora} className={CLASSES_LINK_MENU}>
+                    {item.rotulo}
+                  </HashLink>
+                </li>
+              ))}
             </ul>
           </nav>
 
           {usuarioLogado ? (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "20px",
-                marginLeft: "20px",
-              }}
-            >
-              {temColetaAtiva && usuarioLogado?.tipoUsuario === "MORADOR" && (
+            /* --- Visitante logado: atalhos, perfil e sair --- */
+            <div className="ml-5 flex items-center gap-5">
+              {/* Atalho de rastreio: só para o morador, e só enquanto a coleta
+                  dele estiver em andamento */}
+              {temColetaAtiva && usuarioLogado.tipoUsuario === "MORADOR" && (
                 <Link
                   to="/rastreio"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    color: "#fff",
-                    textDecoration: "none",
-                    padding: "8px 15px",
-                    borderRadius: "6px",
-                    transition: "background 0.3s",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor =
-                      "rgba(255,255,255,0.1)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = "transparent";
-                  }}
+                  className="flex items-center gap-2 rounded-md px-[15px] py-2 text-white
+                             no-underline transition-colors duration-300 hover:bg-white/10"
                 >
                   <i className="fas fa-map-location-dot"></i>
                   <span>Rastreio</span>
                 </Link>
               )}
 
+              {/* Avatar e saudação — levam ao perfil do usuário */}
               <Link
                 to={linkDoPerfil}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  color: "#fff",
-                  textDecoration: "none",
-                  cursor: "pointer",
-                }}
+                className="flex cursor-pointer items-center gap-2.5 text-white no-underline"
               >
                 {usuarioLogado.foto ? (
                   <img
                     src={usuarioLogado.foto}
-                    alt="Perfil"
-                    style={{
-                      width: "35px",
-                      height: "35px",
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                    }}
+                    alt="Foto de perfil"
+                    className="h-[35px] w-[35px] rounded-full object-cover"
                   />
                 ) : (
-                  <i
-                    className="fas fa-user-circle"
-                    style={{ fontSize: "28px" }}
-                  ></i>
+                  <i className="fas fa-user-circle text-[28px]"></i>
                 )}
 
-                <span style={{ fontSize: "1.1rem", fontWeight: "500" }}>
-                  Olá, {usuarioLogado.nome ? usuarioLogado.nome.split(" ")[0] : "Usuário"}
+                <span className="text-[1.1rem] font-medium">
+                  Olá, {primeiroNome}
                 </span>
               </Link>
 
-              <div
-                className="header-login-area"
+              <button
+                type="button"
                 onClick={handleLogout}
-                style={{ cursor: "pointer" }}
+                /* font-[inherit] é necessário: sem ele o navegador aplica a
+                   fonte padrão de botão, diferente do resto do cabeçalho. */
+                className={`${CLASSES_AREA_LOGIN} cursor-pointer border-0 bg-transparent font-[inherit]`}
               >
-                <div className="login-icon-box">
+                <span className="flex items-center text-[1.6rem] text-eco-400">
                   <i className="fas fa-sign-out-alt"></i>
-                </div>
-                <span className="login-text" style={{ color: "#fff" }}>
-                  Sair
                 </span>
-              </div>
+                <span className="text-[0.95rem] font-medium text-white">Sair</span>
+              </button>
             </div>
           ) : (
-            <Link
-              to="/login"
-              className="header-login-area"
-              style={{ marginLeft: "20px" }}
-            >
-              <div className="login-icon-box">
+            /* --- Visitante não logado: convite para entrar --- */
+            <Link to="/login" className={`${CLASSES_AREA_LOGIN} ml-5`}>
+              <span className="flex items-center text-[1.6rem] text-eco-400">
                 <i className="fas fa-user-circle"></i>
-              </div>
-              <span className="login-text">Faça Login</span>
+              </span>
+              <span className="text-[0.95rem] font-medium">Faça Login</span>
             </Link>
           )}
         </div>

@@ -1,64 +1,110 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  useMapEvents,
+  useMap,
+} from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "./SolicitarColeta.css";
-import "./FormColeta.css";
 
 import UploadFotos from "./UploadFotos";
 import InfoLixo from "./InfoLixo";
 import Agendamento from "./Agendamento";
+import { requisitar, rotas } from "../../services/api";
+import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
+import { CARTAO_COLETA } from "./estilos";
 
+/* O Leaflet monta os ícones dos marcadores a partir de caminhos relativos que
+   não sobrevivem ao empacotamento do Vite. Apontar para o CDN resolve o
+   clássico marcador invisível no mapa. */
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl:       "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl:     "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
-function LocationMarker({ posicao, setPosicao, setEnderecoFormatado }) {
-  const map = useMap();
+/** Centro inicial do mapa: região de Maceió, onde o sistema opera. */
+const CENTRO_INICIAL = [-9.6658, -35.735];
+const ZOOM_INICIAL = 13;
+const ZOOM_AO_FIXAR_PONTO = 16;
 
+/**
+ * Converte coordenadas em um endereço legível usando o serviço público
+ * Nominatim (OpenStreetMap). Se a consulta falhar, devolve as próprias
+ * coordenadas — melhor mostrar algo do que deixar o campo vazio.
+ *
+ * @param {number} lat Latitude.
+ * @param {number} lng Longitude.
+ * @returns {Promise<string>} Endereço por extenso, ou as coordenadas.
+ */
+async function descobrirEndereco(lat, lng) {
+  const coordenadas = `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`;
+
+  try {
+    const resposta = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
+    );
+    const dados = await resposta.json();
+    return dados.display_name || coordenadas;
+  } catch (erro) {
+    console.error("Erro ao converter coordenadas em endereço:", erro);
+    return coordenadas;
+  }
+}
+
+/**
+ * Marcador do ponto de coleta dentro do mapa.
+ *
+ * Precisa ser um componente separado porque os ganchos do react-leaflet
+ * (useMap, useMapEvents) só funcionam dentro de um MapContainer.
+ *
+ * @param {Array}    posicao              Coordenadas atuais, ou null.
+ * @param {Function} setPosicao           Define o ponto ao clicar no mapa.
+ * @param {Function} setEnderecoFormatado Guarda o endereço por extenso.
+ */
+function MarcadorDaColeta({ posicao, setPosicao, setEnderecoFormatado }) {
+  const mapa = useMap();
+
+  /* Centraliza o mapa com animação sempre que o ponto muda — inclusive quando
+     ele vem do GPS, e não de um clique. */
   useEffect(() => {
     if (posicao) {
-      map.flyTo(posicao, 16, { animate: true, duration: 1.5 });
+      mapa.flyTo(posicao, ZOOM_AO_FIXAR_PONTO, { animate: true, duration: 1.5 });
     }
-  }, [posicao, map]);
+  }, [posicao, mapa]);
 
   useMapEvents({
-    async click(e) {
-      const lat = e.latlng.lat;
-      const lng = e.latlng.lng;
+    async click(evento) {
+      const { lat, lng } = evento.latlng;
       setPosicao([lat, lng]);
-
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
-        const data = await res.json();
-        setEnderecoFormatado(data.display_name || `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
-      } catch (error) {
-        setEnderecoFormatado(`Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
-      }
+      setEnderecoFormatado(await descobrirEndereco(lat, lng));
     },
   });
 
-  return posicao === null ? null : (
+  if (!posicao) return null;
+
+  return (
     <Marker position={posicao}>
       <Popup>O caminhão virá aqui!</Popup>
     </Marker>
   );
 }
 
+/**
+ * Tela de solicitação de coleta.
+ *
+ * Reúne num formulário só: fotos do material, tipo e quantidade, ponto exato
+ * no mapa e data desejada. O ponto no mapa é obrigatório — é por ele que o
+ * coletor encontra o endereço.
+ */
 const SolicitarColeta = () => {
   const navigate = useNavigate();
-  const usuarioLogado = JSON.parse(localStorage.getItem("usuarioLogado"));
-
-  useEffect(() => {
-    if (!usuarioLogado) {
-      alert("Você precisa estar logado para solicitar uma coleta!");
-      navigate("/login");
-    }
-  }, [usuarioLogado, navigate]);
+  const usuarioLogado = lerUsuarioLogado();
 
   const [formData, setFormData] = useState({
     tipo_residuo: "Computadores",
@@ -75,15 +121,30 @@ const SolicitarColeta = () => {
   const [enderecoFormatado, setEnderecoFormatado] = useState("");
   const [buscandoGPS, setBuscandoGPS] = useState(false);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  /* Rede de segurança: a rota já é protegida pelo ProtectedRoute, mas a tela
+     depende do id do usuário para enviar a solicitação. */
+  useEffect(() => {
+    if (!usuarioLogado) {
+      alert("Você precisa estar logado para solicitar uma coleta!");
+      navigate("/login");
+    }
+  }, [usuarioLogado, navigate]);
+
+  /** Atualiza um campo do formulário. */
+  const handleChange = (evento) => {
+    const { name, value } = evento.target;
+
+    /* O campo de data aceita anos de mais de 4 dígitos ao digitar direto
+       (vira 20256, por exemplo); esta checagem descarta esse caso. */
     if (name === "data") {
       const ano = value.split("-")[0];
       if (ano && ano.length > 4) return;
     }
-    setFormData((prev) => ({ ...prev, [name]: value }));
+
+    setFormData((anterior) => ({ ...anterior, [name]: value }));
   };
 
+  /** Usa o GPS do aparelho para marcar o ponto de coleta. */
   const pegarLocalizacaoAtual = () => {
     if (!("geolocation" in navigator)) {
       alert("Seu navegador não suporta GPS.");
@@ -93,22 +154,15 @@ const SolicitarColeta = () => {
     setBuscandoGPS(true);
 
     navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        setPosicaoExata([lat, lng]); 
+      async (posicao) => {
+        const { latitude, longitude } = posicao.coords;
 
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
-          const data = await res.json();
-          setEnderecoFormatado(data.display_name || `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
-        } catch (error) {
-          setEnderecoFormatado(`Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
-        }
+        setPosicaoExata([latitude, longitude]);
+        setEnderecoFormatado(await descobrirEndereco(latitude, longitude));
         setBuscandoGPS(false);
       },
-      (error) => {
-        console.error("Erro GPS:", error);
+      (erro) => {
+        console.error("Erro ao obter a localização:", erro);
         alert("Não foi possível obter sua localização. Verifique as permissões.");
         setBuscandoGPS(false);
       },
@@ -116,105 +170,113 @@ const SolicitarColeta = () => {
     );
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  /**
+   * Envia a solicitação e leva o morador direto para o rastreio.
+   * @param {Event} evento Envio do formulário.
+   */
+  const handleSubmit = async (evento) => {
+    evento.preventDefault();
     if (!usuarioLogado) return;
+
     if (!posicaoExata) {
-      alert("Por favor, clique no mapa ou use sua localização para informar o local da coleta!");
+      alert(
+        "Por favor, clique no mapa ou use sua localização para informar o local da coleta!"
+      );
       return;
     }
 
-    const dadosParaOJava = {
-      nome: usuarioLogado?.nome || "Cliente",
+    /* O back-end guarda a coleta com campos soltos, sem estrutura para itens:
+       por isso quantidade, porte e agendamento são concatenados na descrição. */
+    const dadosParaApi = {
+      nome: usuarioLogado.nome || "Cliente",
       endereco: `${enderecoFormatado} (Ref: ${formData.ponto_referencia})`,
-      telefone: formData.telefone || usuarioLogado?.telefone || "",
+      telefone: formData.telefone || usuarioLogado.telefone || "",
       tipoResiduo: formData.tipo_residuo,
       descricao: `Coleta de ${formData.quantidade} item(ns) porte ${formData.porte}. Agendamento: ${formData.data || ""} ${formData.hora || ""}`,
       latitude: posicaoExata[0],
-      longitude: posicaoExata[1]
+      longitude: posicaoExata[1],
     };
 
     try {
-      const resposta = await fetch(
-        `http://localhost:8080/api/coletas/solicitar/${usuarioLogado.id}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(dadosParaOJava),
-        }
-      );
+      await requisitar(rotas.solicitarColeta(usuarioLogado.id), {
+        metodo: "POST",
+        corpo: dadosParaApi,
+      });
 
-      if (resposta.ok) {
-        alert("Sucesso! O caminhão da cooperativa foi acionado.");
-        try { localStorage.removeItem("rastreioOcultoUntil"); } catch (e) {}
-        window.dispatchEvent(new Event("coletaSolicitada"));
-        navigate("/rastreio");
-      } else {
-        alert("Erro ao solicitar a coleta. Verifique os dados.");
-      }
-    } catch (erro) {
-      console.error("Erro no servidor:", erro);
-      alert(`Erro de conexão: ${erro.message}`);
+      alert("Sucesso! O caminhão da cooperativa foi acionado.");
+
+      // Avisa o cabeçalho para exibir o atalho de rastreio imediatamente.
+      notificar(EVENTOS.COLETA_SOLICITADA);
+
+      navigate("/rastreio");
+    } catch (falha) {
+      console.error("Erro ao solicitar a coleta:", falha);
+      alert(falha.message || "Erro ao solicitar a coleta. Verifique os dados.");
     }
   };
 
   return (
-    <div className="coleta-wrapper">
-      <main className="coleta-container">
-        <br></br>
-        <h1 className="titulo-sessao">NOVA SOLICITAÇÃO DE COLETA</h1>
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#dcf2e3] pb-[50px] pt-cabecalho text-carvao-900">
+      <main className="mx-auto w-full max-w-[1100px] px-5">
+        <h1
+          className="mb-10 mt-6 w-full text-center text-[2rem] font-bold uppercase tracking-[4px]
+                     text-carvao-800 [text-shadow:1px_1px_2px_rgba(0,0,0,0.2)]
+                     font-['Segoe_UI',Roboto,Helvetica,Arial,sans-serif]"
+        >
+          Nova Solicitação de Coleta
+        </h1>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="block w-full">
           <UploadFotos fotos={fotos} setFotos={setFotos} />
 
-          <div className="coleta-grid">
-            <InfoLixo formData={formData} setFormData={setFormData} handleChange={handleChange} />
+          {/* Duas colunas no desktop; uma só abaixo de 850px */}
+          <div className="mt-[30px] grid w-full grid-cols-1 items-start gap-[30px] min-[850px]:grid-cols-2">
+            <InfoLixo
+              formData={formData}
+              setFormData={setFormData}
+              handleChange={handleChange}
+            />
 
-            <div className="coluna-direita">
-              <div className="r-card" style={{ padding: '15px' }}>
-                
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <p style={{ fontWeight: 'bold', margin: 0 }}>Local da Coleta:</p>
-                  
-                  <button 
-                    type="button" 
+            <div className="flex w-full flex-col gap-5">
+              {/* ---------- Local da coleta ---------- */}
+              <div className={`${CARTAO_COLETA} p-[15px]`}>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <p className="m-0 font-bold">Local da Coleta:</p>
+
+                  <button
+                    type="button"
                     onClick={pegarLocalizacaoAtual}
                     disabled={buscandoGPS}
-                    style={{
-                      padding: '6px 12px',
-                      backgroundColor: '#10b981',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: buscandoGPS ? 'not-allowed' : 'pointer',
-                      fontWeight: 'bold',
-                      fontSize: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px'
-                    }}
+                    className="flex items-center gap-[5px] rounded-md border-0 bg-[#10b981]
+                               px-3 py-1.5 text-xs font-bold text-white
+                               disabled:cursor-not-allowed"
                   >
                     {buscandoGPS ? "⏳ Buscando..." : "Usar minha localização"}
                   </button>
                 </div>
 
-                <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '10px' }}>
-                  Clique no botão verde acima ou toque em qualquer lugar do mapa para definir o ponto exato.
+                <p className="mb-2.5 text-xs text-[#64748b]">
+                  Clique no botão verde acima ou toque em qualquer lugar do mapa
+                  para definir o ponto exato.
                 </p>
 
-                <div style={{ height: '250px', width: '100%', borderRadius: '8px', overflow: 'hidden', border: '2px solid #e2e8f0' }}>
-                  <MapContainer center={[-9.6658, -35.7350]} zoom={13} style={{ height: '100%', width: '100%' }}>
+                <div className="h-[250px] w-full overflow-hidden rounded-lg border-2 border-[#e2e8f0]">
+                  <MapContainer
+                    center={CENTRO_INICIAL}
+                    zoom={ZOOM_INICIAL}
+                    style={{ height: "100%", width: "100%" }}
+                  >
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <LocationMarker 
-                      posicao={posicaoExata} 
-                      setPosicao={setPosicaoExata} 
-                      setEnderecoFormatado={setEnderecoFormatado} 
+                    <MarcadorDaColeta
+                      posicao={posicaoExata}
+                      setPosicao={setPosicaoExata}
+                      setEnderecoFormatado={setEnderecoFormatado}
                     />
                   </MapContainer>
                 </div>
 
                 {enderecoFormatado && (
-                  <p style={{ fontSize: '12px', color: '#64748b', marginTop: '10px', textAlign: 'center' }}>
+                  <p className="mt-2.5 text-center text-xs text-[#64748b]">
                     <strong>Endereço capturado:</strong> {enderecoFormatado}
                   </p>
                 )}
@@ -225,7 +287,7 @@ const SolicitarColeta = () => {
                   placeholder="Ponto de Referência (Opcional)"
                   value={formData.ponto_referencia}
                   onChange={handleChange}
-                  style={{ width: '100%', padding: '10px', marginTop: '10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
+                  className="mt-2.5 w-full rounded-lg border border-[#cbd5e1] p-2.5"
                 />
               </div>
 
@@ -233,8 +295,13 @@ const SolicitarColeta = () => {
             </div>
           </div>
 
-          <button type="submit" className="btn-enviar-solicitacao">
-            ENVIAR SOLICITAÇÃO
+          <button
+            type="submit"
+            className="mx-auto mb-2.5 mt-10 block w-fit min-w-[300px] cursor-pointer
+                       rounded-lg border-0 bg-eco-600 px-10 py-[15px] font-bold uppercase
+                       text-white transition-colors duration-300 hover:bg-[#367537]"
+          >
+            Enviar Solicitação
           </button>
         </form>
       </main>

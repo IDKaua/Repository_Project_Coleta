@@ -1,96 +1,127 @@
-﻿import React from 'react';
-import './ColetaDetails.css';
+import React from "react";
 
+/** Cartão branco base dos dois blocos desta coluna. */
+const CARTAO =
+  "w-full overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)]";
+
+/** Título discreto do bloco "Resumo da coleta". */
+const TITULO_RESUMO =
+  "m-0 mb-3.5 text-[11px] font-bold uppercase tracking-[0.5px] text-[#999]";
+
+/**
+ * Coluna com as instruções da coleta e o resumo do que será recolhido.
+ *
+ * Tem dois estados bem diferentes: antes da coleta mostra o horário limite num
+ * cartão verde-claro; depois de concluída o cartão vira verde forte com a
+ * mensagem de parabéns.
+ *
+ * @param {object}  coleta     Coleta atribuída, ou null.
+ * @param {boolean} coletado   Verdadeiro depois que o coletor chega ao destino.
+ * @param {boolean} carregando Indica que a busca na API ainda não terminou.
+ */
 function ColetaDetails({ coleta, coletado, carregando }) {
-  if (carregando) {
-    return (
-      <div className="coleta-container">
-        <div className="coleta-card resumo-card">
-          <h2 className="resumo-title">RESUMO DA COLETA</h2>
-          <p className="coleta-carregando">Carregando dados da coleta...</p>
-        </div>
+  /** Bloco de resumo exibido nos estados sem coleta carregada. */
+  const resumoVazio = (mensagem) => (
+    <div className="flex w-full flex-col gap-4">
+      <div className={`${CARTAO} p-4 md:p-5`}>
+        <h2 className={TITULO_RESUMO}>RESUMO DA COLETA</h2>
+        <p>{mensagem}</p>
       </div>
-    );
-  }
+    </div>
+  );
 
-  if (!coleta) {
-    return (
-      <div className="coleta-container">
-        <div className="coleta-card resumo-card">
-          <h2 className="resumo-title">RESUMO DA COLETA</h2>
-          <p className="coleta-sem-coleta">Nenhuma coleta atribuída no momento.</p>
-        </div>
+  if (carregando) return resumoVazio("Carregando dados da coleta...");
+  if (!coleta) return resumoVazio("Nenhuma coleta atribuída no momento.");
+
+  const rotuloDoStatus = coletado
+    ? "Coletado"
+    : coleta.status === "EM ANDAMENTO"
+    ? "Em rota"
+    : coleta.status || "Pendente";
+
+  /** Uma linha do resumo: ícone, rótulo e valor. */
+  const itemDoResumo = (icone, rotulo, valor, classesDoValor = "text-[#333]") => (
+    <div className="mb-3 flex gap-3 border-b border-[#f0f0f0] pb-3 last:mb-0 last:border-b-0 last:pb-0 md:mb-3.5 md:pb-3.5">
+      <span className="flex shrink-0 items-start pt-0.5 text-lg">{icone}</span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 mb-[3px] text-[11px] font-semibold uppercase tracking-[0.3px] text-[#999]">
+          {rotulo}
+        </p>
+        <p className={`m-0 break-words text-[13px] font-semibold ${classesDoValor}`}>
+          {valor}
+        </p>
       </div>
-    );
-  }
-
-  const statusLabel = coletado
-    ? 'Coletado'
-    : coleta.status === 'EM ANDAMENTO'
-    ? 'Em rota'
-    : coleta.status || 'Pendente';
+    </div>
+  );
 
   return (
-    <div className="coleta-container">
-      <div className={`coleta-card previsao-card ${coletado ? 'previsao-card--sucesso' : ''}`}>
-        <div className="card-header">
-          <span className="header-icon">{coletado ? '🎉' : '✓'}</span>
-          <h2 className="card-title">
-            {coletado ? 'COLETA CONCLUÍDA' : 'INSTRUÇÕES'}
+    <div className="flex w-full flex-col gap-4">
+      {/* ---------- Instruções / conclusão ---------- */}
+      <div
+        className={`${CARTAO} p-4 transition-[background,border-color] duration-500 md:p-5
+                    ${
+                      coletado
+                        ? "border border-eco-700 bg-[linear-gradient(135deg,#2d8659_0%,#1e6b47_100%)]"
+                        : "border border-eco-300 bg-[#f0faf4]"
+                    }`}
+      >
+        <div className="mb-3 flex items-center gap-2.5">
+          <span
+            className={`text-lg transition-colors duration-[400ms] ${coletado ? "text-white" : "text-eco-700"}`}
+          >
+            {coletado ? "🎉" : "✓"}
+          </span>
+          <h2
+            className={`m-0 text-[13px] font-bold tracking-[0.5px] transition-colors duration-[400ms]
+                        ${coletado ? "text-white" : "text-eco-700"}`}
+          >
+            {coletado ? "COLETA CONCLUÍDA" : "INSTRUÇÕES"}
           </h2>
         </div>
 
-        <div className="previsao-content">
+        <div className="text-center">
           {coletado ? (
             <>
-              <p className="sucesso-mensagem">Você coletou a coleta!!</p>
-              <p className="sucesso-sub">Ótimo trabalho!</p>
+              <p className="m-0 mb-1.5 animate-surgir-saltando text-[17px] font-extrabold text-white md:text-xl">
+                Você coletou a coleta!!
+              </p>
+              <p className="m-0 animate-surgir-saltando text-[13px] text-white/85 [animation-delay:0.1s]">
+                Ótimo trabalho!
+              </p>
             </>
           ) : (
             <>
-              <p className="status">Coletar até:</p>
-              <p className="tempo">12:00</p>
+              <p className="m-0 mb-1 text-xs text-[#666]">Coletar até:</p>
+              <p className="m-0 text-[26px] font-bold text-eco-700 md:text-[30px]">12:00</p>
             </>
           )}
         </div>
       </div>
 
-      <div className="coleta-card resumo-card">
-        <h2 className="resumo-title">RESUMO DA COLETA</h2>
+      {/* ---------- Resumo ---------- */}
+      <div className={`${CARTAO} p-4 md:p-5`}>
+        <h2 className={TITULO_RESUMO}>RESUMO DA COLETA</h2>
 
-        <div className="resumo-item">
-          <span className="resumo-icon">♻️</span>
-          <div className="resumo-content">
-            <p className="resumo-label">Itens:</p>
-            <p className="resumo-value">{coleta.tipoResiduo || coleta.descricao || 'Resíduos'}</p>
-          </div>
-        </div>
+        {itemDoResumo(
+          "♻️",
+          "Itens:",
+          coleta.tipoResiduo || coleta.descricao || "Resíduos"
+        )}
 
-        <div className="resumo-item">
-          <span className="resumo-icon">📍</span>
-          <div className="resumo-content">
-            <p className="resumo-label">Destino:</p>
-            <p className="resumo-value">{coleta.endereco || 'Endereço não informado'}</p>
-          </div>
-        </div>
+        {itemDoResumo("📍", "Destino:", coleta.endereco || "Endereço não informado")}
 
-        <div className="resumo-item">
-          <span className="resumo-icon">📞</span>
-          <div className="resumo-content">
-            <p className="resumo-label">Contato:</p>
-            <p className="resumo-value">{coleta?.morador?.telefone || coleta.telefone || 'Telefone não informado'}</p>
-          </div>
-        </div>
+        {itemDoResumo(
+          "📞",
+          "Contato:",
+          coleta.morador?.telefone || coleta.telefone || "Telefone não informado"
+        )}
 
-        <div className="resumo-item">
-          <span className="resumo-icon">{coletado ? '✅' : '🔄'}</span>
-          <div className="resumo-content">
-            <p className="resumo-label">Status:</p>
-            <p className={`resumo-value ${coletado ? 'status-concluido' : 'status-em-rota'}`}>
-              {statusLabel}
-            </p>
-          </div>
-        </div>
+        {itemDoResumo(
+          coletado ? "✅" : "🔄",
+          "Status:",
+          rotuloDoStatus,
+          coletado ? "text-eco-700" : "text-info"
+        )}
       </div>
     </div>
   );

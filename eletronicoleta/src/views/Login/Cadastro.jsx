@@ -1,75 +1,141 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import './Cadastro.css';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { requisitar, rotas } from "../../services/api";
+import { SIGLAS_DAS_UFS } from "../../constants/estados";
 
-const ESTADOS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", 
-"ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE",
-"PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+/** Quantidade mínima de caracteres aceita na senha. */
+const TAMANHO_MINIMO_DA_SENHA = 6;
 
+/** Valores iniciais do formulário — também usados para limpar os campos. */
+const FORMULARIO_VAZIO = {
+  nome: "",
+  email: "",
+  identificador: "", // Guarda o CPF ou o CNPJ, conforme o tipo de cadastro
+  telefone: "",
+  endereco: "",
+  cep: "",
+  complemento: "",
+  cidade: "",
+  estado: "",
+  senha: "",
+  confirmarSenha: "",
+};
+
+/* Classes compartilhadas pelos campos, para todos ficarem idênticos. */
+const CLASSES_CAMPO =
+  "w-full rounded-[5px] border border-[#ccc] p-2.5 outline-none";
+
+const CLASSES_ROTULO =
+  "mb-[5px] block text-left text-sm font-bold";
+
+const CLASSES_GRUPO = "mb-[15px] flex w-full flex-col";
+
+/* --------------------------------------------------------------------------
+   Máscaras de digitação
+   --------------------------------------------------------------------------
+   Ficam fora do componente porque não dependem de nada dele: recebem texto e
+   devolvem texto. Assim não são recriadas a cada renderização e podem ser
+   testadas isoladamente.
+   -------------------------------------------------------------------------- */
+
+/**
+ * Aplica a máscara de CPF (000.000.000-00) ou de CNPJ (00.000.000/0000-00).
+ *
+ * @param {string}  valor        Texto digitado pelo usuário.
+ * @param {boolean} ehCooperativa Verdadeiro quando o cadastro é de cooperativa
+ *                                (usa CNPJ em vez de CPF).
+ * @returns {string} Texto já formatado.
+ */
+const aplicarMascaraDocumento = (valor, ehCooperativa) => {
+  const somenteNumeros = valor.replace(/\D/g, "");
+
+  if (!ehCooperativa) {
+    return somenteNumeros
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2")
+      .slice(0, 14);
+  }
+
+  return somenteNumeros
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2")
+    .slice(0, 18);
+};
+
+/** Aplica a máscara de telefone: (00) 00000-0000. */
+const aplicarMascaraTelefone = (valor) =>
+  valor
+    .replace(/\D/g, "")
+    .replace(/(\d{2})(\d)/, "($1) $2")
+    .replace(/(\d{5})(\d)/, "$1-$2")
+    .slice(0, 15);
+
+/** Aplica a máscara de CEP: 00000-000. */
+const aplicarMascaraCep = (valor) =>
+  valor
+    .replace(/\D/g, "")
+    .replace(/(\d{5})(\d)/, "$1-$2")
+    .slice(0, 9);
+
+/**
+ * Tela de cadastro de novos usuários.
+ *
+ * O mesmo formulário atende dois perfis, alternados pelo botão no topo:
+ *  - Usuário (morador), identificado por CPF
+ *  - Cooperativa, identificada por CNPJ
+ *
+ * O coletor não se cadastra por aqui: quem o cadastra é a cooperativa, pelo
+ * painel administrativo dela.
+ */
 const Cadastro = () => {
   const navigate = useNavigate();
-  
-  // Controle para alternar entre Usuário e Cooperativa
-  const [isCooperativa, setIsCooperativa] = useState(false);
 
-  const [formData, setFormData] = useState({
-    nome: '',
-    email: '',
-    identificador: '', // Campo único que serve para CPF ou CNPJ
-    telefone: '',
-    endereco: '',
-    cep: '',
-    complemento: '',
-    cidade: '',
-    estado: '',
-    senha: '',
-    confirmarSenha: ''
-  });
+  const [ehCooperativa, setEhCooperativa] = useState(false);
+  const [formData, setFormData] = useState(FORMULARIO_VAZIO);
 
-  // --- FUNÇÕES DE MÁSCARA ---
-  const maskIdentificador = (value) => {
-    const raw = value.replace(/\D/g, "");
-    if (!isCooperativa) {
-      // Máscara CPF
-      return raw.replace(/(\d{3})(\d)/, "$1.$2")
-                .replace(/(\d{3})(\d)/, "$1.$2")
-                .replace(/(\d{3})(\d{1,2})$/, "$1-$2")
-                .slice(0, 14);
-    } else {
-      // Máscara CNPJ
-      return raw.replace(/^(\d{2})(\d)/, "$1.$2")
-                .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-                .replace(/\.(\d{3})(\d)/, ".$1/$2")
-                .replace(/(\d{4})(\d)/, "$1-$2")
-                .slice(0, 18);
+  /**
+   * Atualiza um campo do formulário, aplicando a máscara quando houver.
+   * @param {Event} evento Evento de digitação.
+   */
+  const handleChange = (evento) => {
+    const { name, value } = evento.target;
+
+    let valorFormatado = value;
+    if (name === "identificador") {
+      valorFormatado = aplicarMascaraDocumento(value, ehCooperativa);
+    } else if (name === "telefone") {
+      valorFormatado = aplicarMascaraTelefone(value);
+    } else if (name === "cep") {
+      valorFormatado = aplicarMascaraCep(value);
     }
+
+    setFormData((anterior) => ({ ...anterior, [name]: valorFormatado }));
   };
 
-  const maskPhone = (value) => {
-    return value.replace(/\D/g, "").replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2").slice(0, 15);
+  /**
+   * Troca entre o cadastro de usuário e o de cooperativa.
+   * O documento é limpo na troca porque a máscara de CPF não serve para CNPJ.
+   *
+   * @param {boolean} cooperativa Verdadeiro para o cadastro de cooperativa.
+   */
+  const alternarTipoDeCadastro = (cooperativa) => {
+    setEhCooperativa(cooperativa);
+    setFormData((anterior) => ({ ...anterior, identificador: "" }));
   };
 
-  const maskCEP = (value) => {
-    return value.replace(/\D/g, "").replace(/(\d{5})(\d)/, "$1-$2").slice(0, 9);
-  };
+  /**
+   * Preenche endereço, cidade e estado automaticamente a partir do CEP,
+   * consultando a API pública ViaCEP. Disparada quando o usuário sai do campo.
+   *
+   * @param {string} cepDigitado CEP informado, com ou sem máscara.
+   */
+  const buscarCep = async (cepDigitado) => {
+    const cepLimpo = cepDigitado.replace(/\D/g, "");
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    let formattedValue = value;
-
-    if (name === "identificador") formattedValue = maskIdentificador(value);
-    if (name === "telefone") formattedValue = maskPhone(value);
-    if (name === "cep") formattedValue = maskCEP(value);
-
-    setFormData({ ...formData, [name]: formattedValue });
-  };
-
-  // --- FUNÇÃO PARA BUSCAR CEP ---
-  const buscarCEP = async (cepBuscado) => {
-    // Remove qualquer coisa que não seja número
-    const cepLimpo = cepBuscado.replace(/\D/g, "");
-
-    // Só faz a busca se o CEP tiver 8 dígitos
+    // CEP brasileiro tem 8 dígitos; abaixo disso nem vale consultar.
     if (cepLimpo.length !== 8) return;
 
     try {
@@ -78,40 +144,47 @@ const Cadastro = () => {
 
       if (dados.erro) {
         alert("CEP inválido ou não encontrado!");
-      } else {
-        // Atualiza o estado com os dados retornados pela API
-        setFormData((prevData) => ({
-          ...prevData,
-          endereco: dados.logradouro || '', // Se quiser incluir o bairro, pode concatenar aqui
-          cidade: dados.localidade || '',
-          estado: dados.uf || ''
-        }));
+        return;
       }
+
+      setFormData((anterior) => ({
+        ...anterior,
+        endereco: dados.logradouro || "",
+        cidade: dados.localidade || "",
+        estado: dados.uf || "",
+      }));
     } catch (erro) {
       console.error("Erro ao buscar o CEP:", erro);
       alert("Erro ao validar o CEP. Verifique sua conexão.");
     }
   };
 
-  // --- A MÁGICA DA INTEGRAÇÃO DO CADASTRO ---
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    
+  /**
+   * Valida os dados e envia o cadastro para a API.
+   * Dando certo, leva o usuário para a tela de login.
+   *
+   * @param {Event} evento Envio do formulário.
+   */
+  const handleRegister = async (evento) => {
+    evento.preventDefault();
+
     if (formData.senha !== formData.confirmarSenha) {
       alert("As senhas não coincidem!");
       return;
     }
 
-    if (formData.senha.length < 6) {
-      alert("A senha deve ter pelo menos 6 caracteres.");
+    if (formData.senha.length < TAMANHO_MINIMO_DA_SENHA) {
+      alert(`A senha deve ter pelo menos ${TAMANHO_MINIMO_DA_SENHA} caracteres.`);
       return;
     }
 
-    // 1. Montamos o "pacote" JSON que o Java espera
-    const dadosParaOJava = {
+    /* O back-end espera o documento no campo "documento" e diferencia os
+       perfis pelo campo "tipoUsuario" — é ele que decide em qual tabela o
+       registro será gravado. */
+    const dadosParaApi = {
       nome: formData.nome,
       email: formData.email,
-      documento: formData.identificador, 
+      documento: formData.identificador,
       telefone: formData.telefone,
       endereco: formData.endereco,
       cep: formData.cep,
@@ -119,138 +192,250 @@ const Cadastro = () => {
       cidade: formData.cidade,
       estado: formData.estado,
       senha: formData.senha,
-      tipoUsuario: isCooperativa ? "COOPERATIVA" : "MORADOR" 
+      tipoUsuario: ehCooperativa ? "COOPERATIVA" : "MORADOR",
     };
 
     try {
-      // 2. O React bate na porta do Java e entrega os dados
-      const resposta = await fetch("http://localhost:8080/api/usuarios/cadastrar", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(dadosParaOJava)
+      await requisitar(rotas.cadastrarUsuario(), {
+        metodo: "POST",
+        corpo: dadosParaApi,
       });
 
-      // 3. O React lê o que o Java respondeu
-      if (resposta.ok) {
-        alert("Cadastro concluído com sucesso! Bem-vindo(a) ao EcoTech.");
-        navigate('/login'); 
-      } else if (resposta.status === 500) {
-        alert("Ops! Este documento ou e-mail já está cadastrado no sistema.");
-      } else {
-        alert("Erro ao realizar o cadastro. Tente novamente.");
-      }
+      alert("Cadastro concluído com sucesso! Bem-vindo(a) ao EcoTech.");
+      navigate("/login");
+    } catch (falha) {
+      /* O documento tem restrição de unicidade no banco. Quando já existe, o
+         Spring devolve erro 500 — por isso a mensagem específica abaixo. */
+      console.error("Erro ao cadastrar:", falha);
 
-    } catch (erro) {
-      console.error("Erro de conexão:", erro);
-      alert("Não foi possível conectar ao servidor. Verifique se o backend está ligado.");
+      alert(
+        falha.message?.includes("500")
+          ? "Ops! Este documento ou e-mail já está cadastrado no sistema."
+          : "Não foi possível concluir o cadastro. Verifique os dados e se o servidor está ligado."
+      );
     }
   };
 
   return (
-    <div className="cadastro-container">
-      <div className="cadastro-box">
-        {/* Alternador de Tipo de Cadastro */}
-        <div className="tipo-cadastro-toggle">
-          <button 
-            className={!isCooperativa ? "active" : ""} 
-            onClick={() => { setIsCooperativa(false); setFormData({...formData, identificador: ''}) }}
+    <div
+      className="flex min-h-screen items-center justify-center px-5 pb-10 pt-[100px]
+                 bg-gradient-to-br from-menta-100 via-menta-200 to-menta-300"
+    >
+      <div className="w-full max-w-[450px] rounded-[15px] bg-white p-[30px] text-center shadow-[0_4px_15px_rgba(0,0,0,0.1)]">
+        {/* Alternador entre cadastro de usuário e de cooperativa */}
+        <div className="mb-5 flex justify-center gap-2.5 rounded-lg bg-[#f1f1f1] p-[5px]">
+          <button
+            type="button"
+            onClick={() => alternarTipoDeCadastro(false)}
+            className={`flex-1 cursor-pointer rounded-md border-0 p-2 font-bold transition-all duration-300 ${
+              !ehCooperativa
+                ? "bg-eco-800 text-white"
+                : "bg-transparent text-[#666]"
+            }`}
           >
             Usuário
           </button>
-          <button 
-            className={isCooperativa ? "active" : ""} 
-            onClick={() => { setIsCooperativa(true); setFormData({...formData, identificador: ''}) }}
+          <button
+            type="button"
+            onClick={() => alternarTipoDeCadastro(true)}
+            className={`flex-1 cursor-pointer rounded-md border-0 p-2 font-bold transition-all duration-300 ${
+              ehCooperativa
+                ? "bg-eco-800 text-white"
+                : "bg-transparent text-[#666]"
+            }`}
           >
             Cooperativa
           </button>
         </div>
 
-        <h2>{isCooperativa ? "Cadastro de Cooperativa" : "Criar Conta de Usuário"}</h2>
-        <p>{isCooperativa ? "Gerencie coletas e sua equipe" : "Junte-se à nossa rede de descarte inteligente"}</p>
+        <h2 className="mb-[5px] text-eco-800">
+          {ehCooperativa ? "Cadastro de Cooperativa" : "Criar Conta de Usuário"}
+        </h2>
+        <p className="mb-[25px] text-sm text-[#666]">
+          {ehCooperativa
+            ? "Gerencie coletas e sua equipe"
+            : "Junte-se à nossa rede de descarte inteligente"}
+        </p>
 
         <form onSubmit={handleRegister}>
-          <div className="input-field">
-            <label>{isCooperativa ? "Nome da Cooperativa" : "Nome Completo"}</label>
-            <input type="text" name="nome" placeholder={isCooperativa ? "Ex: Eco Recicla" : "Ex: Flavio Miguel"} required value={formData.nome} onChange={handleChange} />
-          </div>
-
-          <div className="input-field">
-            <label>{isCooperativa ? "CNPJ" : "CPF"}</label>
-            <input 
-              type="text" 
-              name="identificador" 
-              placeholder={isCooperativa ? "00.000.000/0000-00" : "000.000.000-00"} 
-              value={formData.identificador} 
-              onChange={handleChange} 
-              required 
+          {/* --- Identificação --- */}
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>
+              {ehCooperativa ? "Nome da Cooperativa" : "Nome Completo"}
+            </label>
+            <input
+              type="text"
+              name="nome"
+              placeholder={ehCooperativa ? "Ex: Eco Recicla" : "Ex: Flavio Miguel"}
+              value={formData.nome}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
             />
           </div>
 
-          <div className="input-field">
-            <label>E-mail</label>
-            <input type="email" name="email" placeholder="seu@email.com" value={formData.email} onChange={handleChange} required />
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>
+              {ehCooperativa ? "CNPJ" : "CPF"}
+            </label>
+            <input
+              type="text"
+              name="identificador"
+              placeholder={ehCooperativa ? "00.000.000/0000-00" : "000.000.000-00"}
+              value={formData.identificador}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <div className="input-field">
-            <label>Telefone / WhatsApp</label>
-            <input type="text" name="telefone" value={formData.telefone} onChange={handleChange} placeholder="(00) 00000-0000" required />
+          {/* --- Contato --- */}
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>E-mail</label>
+            <input
+              type="email"
+              name="email"
+              placeholder="seu@email.com"
+              value={formData.email}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <div className="input-row">
-            <div className="input-field flex-2">
-              <label>CEP</label>
-              {/* Evento onBlur adicionado para disparar a busca ao sair do input */}
-              <input 
-                type="text" 
-                name="cep" 
-                placeholder="00000-000" 
-                value={formData.cep} 
-                onChange={handleChange} 
-                onBlur={(e) => buscarCEP(e.target.value)} 
-                required 
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>Telefone / WhatsApp</label>
+            <input
+              type="text"
+              name="telefone"
+              placeholder="(00) 00000-0000"
+              value={formData.telefone}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
+            />
+          </div>
+
+          {/* --- Endereço: o CEP preenche os demais campos automaticamente --- */}
+          <div className="flex w-full gap-[15px]">
+            <div className={`${CLASSES_GRUPO} flex-[2]`}>
+              <label className={CLASSES_ROTULO}>CEP</label>
+              <input
+                type="text"
+                name="cep"
+                placeholder="00000-000"
+                value={formData.cep}
+                onChange={handleChange}
+                onBlur={(e) => buscarCep(e.target.value)}
+                required
+                className={CLASSES_CAMPO}
               />
             </div>
-            <div className="input-field flex-3">
-              <label>Endereço</label>
-              <input type="text" name="endereco" placeholder="Rua, número, bairro" value={formData.endereco} onChange={handleChange} required />
+
+            <div className={`${CLASSES_GRUPO} flex-[3]`}>
+              <label className={CLASSES_ROTULO}>Endereço</label>
+              <input
+                type="text"
+                name="endereco"
+                placeholder="Rua, número, bairro"
+                value={formData.endereco}
+                onChange={handleChange}
+                required
+                className={CLASSES_CAMPO}
+              />
             </div>
           </div>
 
-          <div className="input-field">
-            <label>Complemento (Opcional)</label>
-            <input type="text" name="complemento" placeholder="Apto, bloco, casa 2..." value={formData.complemento} onChange={handleChange} />
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>Complemento (Opcional)</label>
+            <input
+              type="text"
+              name="complemento"
+              placeholder="Apto, bloco, casa 2..."
+              value={formData.complemento}
+              onChange={handleChange}
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <div className="input-row">
-            <div className="input-field flex-3">
-              <label>Cidade</label>
-              <input type="text" name="cidade" placeholder="Cidade" value={formData.cidade} onChange={handleChange} required />
+          <div className="flex w-full gap-[15px]">
+            <div className={`${CLASSES_GRUPO} flex-[3]`}>
+              <label className={CLASSES_ROTULO}>Cidade</label>
+              <input
+                type="text"
+                name="cidade"
+                placeholder="Cidade"
+                value={formData.cidade}
+                onChange={handleChange}
+                required
+                className={CLASSES_CAMPO}
+              />
             </div>
-            <div className="input-field flex-1">
-              <label>Estado</label>
-              <select name="estado" value={formData.estado} onChange={handleChange} required>
+
+            <div className={`${CLASSES_GRUPO} flex-1`}>
+              <label className={CLASSES_ROTULO}>Estado</label>
+              {/* Este seletor era estilizado por tabela, pela regra `input, select`
+                  que vazava do FormColeta.css. Com aquela regra corrigida, o
+                  estilo passa a ser declarado aqui — mesmos valores de antes. */}
+              <select
+                name="estado"
+                value={formData.estado}
+                onChange={handleChange}
+                required
+                className="w-full rounded-lg border border-[#ddd] bg-white p-3 text-sm text-[#333]"
+              >
                 <option value="">UF</option>
-                {ESTADOS.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
+                {SIGLAS_DAS_UFS.map((uf) => (
+                  <option key={uf} value={uf}>
+                    {uf}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          <div className="input-field">
-            <label>Senha</label>
-            <input type="password" name="senha" placeholder="Mínimo 6 caracteres" minLength="6" value={formData.senha} onChange={handleChange} required />
+          {/* --- Senha --- */}
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>Senha</label>
+            <input
+              type="password"
+              name="senha"
+              placeholder={`Mínimo ${TAMANHO_MINIMO_DA_SENHA} caracteres`}
+              minLength={TAMANHO_MINIMO_DA_SENHA}
+              value={formData.senha}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <div className="input-field">
-            <label>Confirmar Senha</label>
-            <input type="password" name="confirmarSenha" placeholder="Repita sua senha" value={formData.confirmarSenha} onChange={handleChange} required />
+          <div className={CLASSES_GRUPO}>
+            <label className={CLASSES_ROTULO}>Confirmar Senha</label>
+            <input
+              type="password"
+              name="confirmarSenha"
+              placeholder="Repita sua senha"
+              value={formData.confirmarSenha}
+              onChange={handleChange}
+              required
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <button type="submit" className="btn-cadastrar">Finalizar Cadastro</button>
+          <button
+            type="submit"
+            className="mt-2.5 w-full cursor-pointer rounded-[5px] border-0 bg-eco-800
+                       p-3 font-bold text-white"
+          >
+            Finalizar Cadastro
+          </button>
         </form>
 
-        <button className="btn-voltar" onClick={() => navigate('/login')}>
+        <button
+          type="button"
+          onClick={() => navigate("/login")}
+          className="mt-[15px] cursor-pointer border-0 bg-transparent text-sm text-[#2a5298]"
+        >
           Já tenho conta? Ir para Login
         </button>
       </div>

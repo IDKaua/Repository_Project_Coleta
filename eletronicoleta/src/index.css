@@ -1,110 +1,474 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+/* ==========================================================================
+   EcoTech — Folha de estilo global
+   --------------------------------------------------------------------------
+   Este arquivo é o ponto de entrada do CSS (importado em main.jsx) e concentra:
+     1. A carga do Tailwind CSS v4
+     2. Os tokens de design do projeto (cores, fontes, sombras)
+     3. O reset e os estilos globais que valem para a aplicação inteira
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+   Regra de ouro: estilo específico de uma tela NÃO entra aqui. Ou vira classe
+   utilitária do Tailwind no próprio componente, ou fica no CSS daquela tela.
+   ========================================================================== */
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* --------------------------------------------------------------------------
+   1. TAILWIND CSS v4
+   --------------------------------------------------------------------------
+   Declaramos a ordem das camadas e importamos apenas "theme" e "utilities",
+   deixando o "preflight" (reset agressivo do Tailwind) de fora de propósito.
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
+   Motivo: o projeto já tem centenas de regras CSS escritas à mão que contam
+   com o comportamento padrão do navegador. Ligar o preflight agora zeraria
+   títulos, listas e botões de todas as telas de uma vez. Como a migração para
+   o Tailwind está sendo feita tela a tela, o reset do projeto (seção 3) segue
+   no comando até a última tela ser convertida.
+   -------------------------------------------------------------------------- */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* --------------------------------------------------------------------------
+   2. TOKENS DE DESIGN
+   --------------------------------------------------------------------------
+   Tudo que estiver dentro de @theme vira classe utilitária automaticamente.
+   Exemplo: --color-eco-600 gera bg-eco-600, text-eco-600, border-eco-600...
+
+   Os valores abaixo não foram inventados: são as cores que já apareciam
+   repetidas nos 31 arquivos CSS do projeto, cada tela usando um nome
+   diferente (--primary, --verde-escuro, --coop-green...) para o mesmo tom.
+   Centralizar aqui é o que permite trocar a identidade visual num lugar só.
+   -------------------------------------------------------------------------- */
+@theme {
+  /* ---- ESCALAS EM PIXEL (leia antes de mexer) ----
+
+     Por padrão o Tailwind define espaçamentos, tamanhos de fonte e raios em
+     `rem`, ou seja, relativos à fonte da raiz. Só que este projeto define
+     `font: 18px` no :root (seção 3), e não os 16px que o Tailwind assume.
+
+     O resultado é que toda medida saía 12,5% maior: `p-10` virava 45px em vez
+     de 40px, `text-sm` virava 15,75px em vez de 14px, `h-20` virava 90px em
+     vez de 80px. Como o CSS original do projeto foi todo escrito em pixel,
+     cada tela migrada ficava sutilmente maior que a original — o suficiente
+     para um item de menu quebrar em duas linhas.
+
+     Redefinindo as escalas em pixel, `p-10` volta a ser exatamente 40px e a
+     conversão de CSS para utilitário passa a ser uma tradução direta.
+     Se um dia a fonte da raiz virar 16px, estas linhas podem ser removidas. */
+
+  /* Unidade base do espaçamento: p-1 = 4px, p-2 = 8px, p-10 = 40px... */
+  --spacing: 4px;
+
+  /* Altura do cabeçalho fixo.
+     Toda tela interna precisa reservar esta altura no topo, senão o conteúdo
+     começa embaixo do cabeçalho e fica inalcançável. Antes este número estava
+     escrito à mão como "60px" em várias telas — 20px a menos que o cabeçalho
+     realmente ocupa —, e por isso o topo de cada uma ficava cortado.
+
+     Gera os utilitários `pt-cabecalho`, `top-cabecalho` e afins. */
+  --spacing-cabecalho: 80px;
+
+  /* Tamanhos de fonte */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+
+  /* Raios de borda */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+
+  /* Verdes da marca — do mais claro (fundos) ao mais escuro (cabeçalho) */
+  --color-eco-50: #f0fdf4; /* fundo de destaque bem suave */
+  --color-eco-100: #d1fae5; /* etiquetas de status positivo */
+  --color-eco-200: #dcf2e3; /* bordas e divisórias esverdeadas */
+  --color-eco-300: #d0e8dc; /* bordas de cartão */
+  --color-eco-400: #22c55e; /* verde de destaque (ícones do header) */
+  --color-eco-500: #3da644; /* verde de ação secundário */
+  --color-eco-600: #438e44; /* VERDE PRINCIPAL — botões e links */
+  --color-eco-700: #2d8659; /* verde escuro — títulos e hover */
+  --color-eco-800: #2e7d32; /* verde das telas de login e cadastro */
+  --color-eco-850: #1b5e20; /* hover do botão de login */
+  --color-eco-900: #0f3d2e; /* fim do degradê do cabeçalho */
+  --color-eco-950: #0b2f23; /* início do degradê do cabeçalho */
+
+  /* Tons neutros escuros usados em textos e painéis */
+  --color-carvao-900: #1a1d1d;
+  --color-carvao-800: #2c2c2c;
+  --color-carvao-700: #3f4b4b;
+  --color-carvao-600: #5f6666;
+
+  /* Fundo geral da aplicação (o verde quase preto por trás das telas) */
+  --color-fundo: #0a0f0a;
+
+  /* Degradê claro usado como fundo das telas de login e cadastro */
+  --color-menta-100: #e8f5e9;
+  --color-menta-200: #c8e6c9;
+  --color-menta-300: #a5d6a7;
+
+  /* Cores de apoio para estados e avisos */
+  --color-info: #4a90e2; /* azul — informações e rastreio */
+
+  /* Cores de texto herdadas por quem não define a própria cor.
+     Vêm do template original do projeto e são mantidas para não alterar
+     nenhuma tela; os valores do modo escuro estão logo abaixo, na seção 3. */
+  --color-texto-base: #6b6375;
+  --color-texto-titulo: #08060d;
+
+  /* Tipografia */
+  --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+
+  /* Sombras padronizadas dos cartões */
+  --shadow-cartao: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-cartao-alto: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+
+  /* ---- Animações ----
+     Declaradas aqui porque @keyframes não pode ser escrito em JSX. Cada uma
+     vira uma classe utilitária: --animate-girar-reciclagem -> animate-girar-reciclagem */
+
+  /* Ícone de reciclagem da página inicial, girando lentamente */
+  --animate-girar-reciclagem: girar-reciclagem 15s linear infinite;
+
+  @keyframes girar-reciclagem {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* ---- Cartões da campanha de conscientização ----
+     Os cartões deslizam das laterais e "colidem" no centro, com um leve
+     repique antes de assentar. No celular não há espaço lateral, então eles
+     sobem de baixo — por isso as três variações. */
+
+  --animate-colidir-esquerda: colidir-esquerda 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+
+  @keyframes colidir-esquerda {
+    0% {
+      opacity: 0;
+      transform: translateX(-120%);
+    }
+    10% {
+      opacity: 1;
+    }
+    60% {
+      transform: translateX(8px);
+    }
+    75% {
+      transform: translateX(-6px);
+    }
+    88% {
+      transform: translateX(3px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  --animate-colidir-direita: colidir-direita 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+
+  @keyframes colidir-direita {
+    0% {
+      opacity: 0;
+      transform: translateX(120%);
+    }
+    10% {
+      opacity: 1;
+    }
+    60% {
+      transform: translateX(-8px);
+    }
+    75% {
+      transform: translateX(6px);
+    }
+    88% {
+      transform: translateX(-3px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  /* Versão para celular: o cartão sobe em vez de deslizar de lado */
+  --animate-colidir-vertical: colidir-vertical 0.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+
+  @keyframes colidir-vertical {
+    0% {
+      opacity: 0;
+      transform: translateY(60px);
+    }
+    10% {
+      opacity: 1;
+    }
+    60% {
+      transform: translateY(-6px);
+    }
+    75% {
+      transform: translateY(4px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Ponto que pisca indicando coleta em andamento (painel do coletor) */
+  --animate-piscar: piscar 1.6s infinite;
+
+  @keyframes piscar {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  /* Mensagem de coleta concluída, que surge com um leve salto */
+  --animate-surgir-saltando: surgir-saltando 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes surgir-saltando {
+    from {
+      opacity: 0;
+      transform: scale(0.8) translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  /* Ponto amarelo do rastreio, com onda ao redor: a solicitação está na fila
+     da cooperativa, aguardando um coletor ser designado */
+  --animate-pulsar-amarelo: pulsar-amarelo 1.5s infinite;
+
+  @keyframes pulsar-amarelo {
+    0% {
+      transform: scale(0.9);
+      box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.7);
+    }
+    70% {
+      transform: scale(1);
+      box-shadow: 0 0 0 8px rgba(217, 119, 6, 0);
+    }
+    100% {
+      transform: scale(0.9);
+      box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+    }
+  }
+
+  /* Aviso de "o coletor chegou", pulsando para chamar atenção */
+  --animate-pulsar-chegada: pulsar-chegada 1.5s infinite;
+
+  @keyframes pulsar-chegada {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.04);
+    }
+  }
+
+  /* Indicador circular de carregamento */
+  --animate-girar: girar 0.8s linear infinite;
+
+  @keyframes girar {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Escurecimento do fundo quando um modal abre */
+  --animate-surgir-fundo: surgir-fundo 0.25s ease;
+
+  @keyframes surgir-fundo {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Modal entrando: sobe e cresce levemente até o tamanho normal */
+  --animate-surgir-modal: surgir-modal 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+
+  @keyframes surgir-modal {
+    from {
+      opacity: 0;
+      transform: translateY(40px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Indicador "Role para explorar", que pula para chamar atenção */
+  --animate-pular: pular 2s infinite;
+
+  @keyframes pular {
+    0%,
+    20%,
+    50%,
+    80%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-10px);
+    }
+    60% {
+      transform: translateY(-5px);
+    }
   }
 }
 
-@media (prefers-color-scheme: dark) {
+/* --------------------------------------------------------------------------
+   3. RESET E ESTILOS GLOBAIS
+   --------------------------------------------------------------------------
+   Reset enxuto: zera margens e padroniza o box-sizing para que as medidas
+   informadas no CSS correspondam ao tamanho real do elemento na tela.
+
+   TUDO AQUI FICA DENTRO DE @layer base — e isso não é detalhe de estilo.
+
+   No CSS, uma regra escrita FORA de camada vence qualquer regra escrita DENTRO
+   de uma camada, independentemente da especificidade. Se este reset ficasse
+   solto, `* { padding: 0 }` derrotaria utilitários como `p-10`, e o Tailwind
+   simplesmente não faria efeito.
+
+   Dentro de "base", a precedência real do projeto passa a ser esta (do mais
+   fraco para o mais forte):
+
+     base (este reset)  <  utilities (Tailwind)  <  CSS antigo das telas
+
+   O CSS antigo vem por último porque está fora de camada — e quem está fora
+   sempre ganha de quem está dentro.
+
+   CONSEQUÊNCIA PRÁTICA PARA QUEM FOR CONTINUAR A MIGRAÇÃO:
+   não dá para converter uma tela pela metade. Enquanto o arquivo .css antigo
+   daquela tela existir, as regras dele vencem as classes do Tailwind e a
+   conversão parece "não funcionar". O caminho é converter a tela inteira e
+   apagar o .css correspondente no mesmo passo — foi assim que Header,
+   ServiceCard e Login foram feitos.
+   -------------------------------------------------------------------------- */
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+    /* Tipografia base herdada por toda a aplicação */
+    font: 18px/145% var(--font-sans);
+    letter-spacing: 0.18px;
+    color: var(--color-texto-base);
+
+    /* Permite que o navegador adapte campos de formulário ao tema do sistema */
+    color-scheme: light dark;
+
+    /* Suavização de fonte — deixa o texto mais legível em telas comuns */
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+  /* Modo escuro do sistema operacional.
+     Herdado do template inicial do projeto e preservado para não mudar o visual
+     de quem usa o Windows no tema escuro. Só afeta textos que não definem a
+     própria cor — a maioria das telas define, então o impacto é pequeno. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-texto-base: #9ca3af;
+      --color-texto-titulo: #f3f4f6;
+    }
   }
-}
 
-body {
-  margin: 0;
-}
-
-#root {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
+  /* Em telas menores reduzimos a fonte base: como as medidas do layout usam
+     rem, diminuir aqui encolhe a interface inteira de forma proporcional. */
   @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+    :root {
+      font-size: 16px;
+    }
   }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
+
+  body {
+    width: 100%;
+    background-color: var(--color-fundo);
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100vh;
+    text-align: center;
+  }
+
+  /* Rolagem suave ao clicar nos links de âncora do menu (#servicos, #sobre...).
+     O scroll-padding impede que a seção de destino pare escondida atrás do
+     cabeçalho fixo. Esta regra vinha solta no Home.css e foi trazida para cá,
+     que é onde as regras globais devem ficar. */
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 85px;
+  }
+
+  /* O cabeçalho é fixo e tem 80px de altura. Sem este respiro, ao pular para
+     uma âncora a seção ficaria escondida atrás dele. */
+  section[id] {
+    scroll-margin-top: 100px;
+  }
+
+  /* Títulos — tamanhos padrão da aplicação */
+  h1,
+  h2 {
+    font-weight: 500;
+    color: var(--color-texto-titulo);
+  }
+
+  h1 {
+    font-size: 56px;
+    letter-spacing: -1.68px;
+    margin: 32px 0;
+  }
+
+  h2 {
+    font-size: 24px;
+    line-height: 118%;
+    letter-spacing: -0.24px;
+    margin: 0 0 8px;
+  }
+
   @media (max-width: 1024px) {
-    font-size: 20px;
+    h1 {
+      font-size: 36px;
+      margin: 20px 0;
+    }
+
+    h2 {
+      font-size: 20px;
+    }
   }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
 }

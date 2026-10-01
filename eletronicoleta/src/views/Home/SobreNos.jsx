@@ -1,254 +1,189 @@
-import React, { useEffect, useRef, useState } from 'react';
-import ReactDOM from 'react-dom';
-import { X, ExternalLink } from 'lucide-react';
-import './SobreNos.css';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { CARTOES_SOBRE_NOS } from "./dadosSobreNos";
+import SobreNosModal from "./SobreNosModal";
 
-const cards = [
-  {
-    id: 1,
-    cor: '#5a9e47',
-    modalCor: '#3a7a2e',
-    icone: 'fa-recycle',
-    titulo: 'Nossa Missão',
-    desc: 'Promover a sustentabilidade e a preservação ambiental através da coleta responsável e destinação correta de resíduos eletrônicos.',
-    items: ['Reduzir o impacto ambiental dos eletrônicos.', 'Incentivar a economia circular e a reciclagem.'],
-    modal: {
-      intro: 'Nossa missão vai além da coleta: somos agentes de transformação ambiental e social, comprometidos com um futuro mais limpo e sustentável para todos.',
-      paragraphs: [
-        'A Eco Tech nasceu da necessidade urgente de dar uma destinação correta aos resíduos eletrônicos que crescem a cada ano no Brasil. Acreditamos que tecnologia e meio ambiente podem coexistir de forma harmoniosa, desde que haja responsabilidade no ciclo de vida dos produtos.',
-        'Trabalhamos em parceria com empresas, escolas, condomínios e prefeituras para garantir que cada equipamento coletado seja tratado com o máximo de segurança ambiental. Nossos processos seguem a Política Nacional de Resíduos Sólidos (Lei 12.305/2010), garantindo rastreabilidade e conformidade legal.',
-        'Além da coleta, investimos em educação ambiental: realizamos palestras, campanhas e workshops para conscientizar a população sobre os impactos do lixo eletrônico e a importância do descarte correto.',
-      ],
-      destaques: [
-        { icone: '🌱', texto: 'Coleta 100% ambientalmente responsável' },
-        { icone: '📋', texto: 'Certificado de descarte emitido a cada coleta' },
-        { icone: '🤝', texto: 'Parcerias com mais de 50 empresas locais' },
-        { icone: '♻️', texto: 'Materiais reaproveitados na cadeia produtiva' },
-      ],
-      link: 'https://greeneletron.org.br/blog/como-o-descarte-incorreto-de-eletronicos-impacta-a-saude-e-o-meio-ambiente/',
-      linkLabel: 'Saiba mais sobre descarte responsável',
-    },
-  },
-  {
-    id: 2,
-    cor: '#4a7fb5',
-    modalCor: '#2c5f8a',
-    icone: 'fa-bullseye',
-    titulo: 'Nosso Objetivo',
-    desc: 'Tornar o descarte de lixo eletrônico acessível, seguro e eficiente para empresas e cidadãos em toda a nossa região.',
-    items: ['Facilitar a logística de coleta segura.', 'Conscientizar a comunidade sobre o descarte verde.'],
-    modal: {
-      intro: 'Queremos ser a solução mais acessível e confiável para o descarte de eletrônicos, eliminando barreiras e tornando o processo simples para qualquer pessoa ou empresa.',
-      paragraphs: [
-        'Nossa plataforma digital foi desenvolvida para que o agendamento de coleta seja rápido e sem burocracia. Em poucos cliques, você informa o tipo de equipamento, o endereço e a data preferida — e nós cuidamos de todo o resto.',
-        'Atendemos desde grandes corporações com centenas de equipamentos até cidadãos com um único celular para descartar. Acreditamos que o acesso ao descarte correto deve ser democrático, independente do volume ou do porte do cliente.',
-        'Nosso objetivo de longo prazo é expandir nossa rede de coleta para cobrir toda a região, com pontos físicos de entrega, parcerias com comércios locais e uma frota dedicada de coleta domiciliar agendada.',
-      ],
-      destaques: [
-        { icone: '📱', texto: 'Agendamento online em menos de 3 minutos' },
-        { icone: '🚚', texto: 'Coleta domiciliar e empresarial' },
-        { icone: '🏢', texto: 'Soluções para empresas de todos os portes' },
-        { icone: '🗺️', texto: 'Mapa de pontos de coleta em expansão' },
-      ],
-      link: 'https://www.cnnbrasil.com.br/tecnologia/lixo-eletronico-chegou-a-nivel-recorde-entenda-o-problema/',
-      linkLabel: 'Entenda o problema do lixo eletrônico',
-    },
-  },
-  {
-    id: 3,
-    cor: '#d4823a',
-    modalCor: '#a85e20',
-    icone: 'fa-rocket',
-    titulo: 'Por Que Nos Escolher',
-    desc: 'Lista de pontos fortes da empresa em bullet points:',
-    items: ['Coleta prática e agendada.', 'Segurança e destruição total de dados.', 'Certificação de descarte ecológico.'],
-    modal: {
-      intro: 'Escolher a Eco Tech é garantir que seus resíduos eletrônicos serão tratados com total responsabilidade ambiental, segurança de dados e transparência em cada etapa do processo.',
-      paragraphs: [
-        'Diferentemente de empresas comuns de coleta, somos especializados exclusivamente em resíduos eletrônicos. Nossa equipe é treinada para identificar, classificar e encaminhar cada tipo de equipamento para o parceiro de reciclagem mais adequado.',
-        'A segurança de dados é uma de nossas principais prioridades. Todos os dispositivos de armazenamento (HDs, SSDs, pendrives, celulares) passam por destruição certificada dos dados antes de qualquer processamento, garantindo total conformidade com a LGPD.',
-        'Emitimos um Certificado de Destinação Final para cada coleta realizada, documento que comprova o descarte correto e pode ser usado pelas empresas em relatórios de sustentabilidade, auditorias e certificações ambientais.',
-      ],
-      destaques: [
-        { icone: '🔒', texto: 'Destruição certificada de dados (LGPD)' },
-        { icone: '📜', texto: 'Certificado de destinação final' },
-        { icone: '⭐', texto: 'Equipe especializada em e-lixo' },
-        { icone: '🌿', texto: 'Zero envio para aterros ou lixões' },
-      ],
-      link: 'https://www.iberdrola.com/sustentabilidade/poluicao-do-solo-causas-consequencias-solucoes',
-      linkLabel: 'Entenda os riscos do descarte inadequado',
-    },
-  },
-];
+/** Atraso entre a entrada de um cartão e a do seguinte, criando o efeito cascata. */
+const ATRASO_ENTRE_CARTOES_MS = 200;
 
+/**
+ * Seção "Sobre Nós" da página inicial.
+ *
+ * Mostra três cartões coloridos com missão, objetivo e diferenciais. Cada um
+ * abre uma janela com o texto completo. Os cartões entram em cascata conforme
+ * aparecem na tela.
+ */
 const SobreNos = () => {
-  const [visivel, setVisivel] = useState(false);
-  const [cardsVisiveis, setCardsVisiveis] = useState([false, false, false]);
-  const [modalCard, setModalCard] = useState(null);
-  const sectionRef = useRef(null);
-  const cardsRef = useRef([]);
+  const [secaoVisivel, setSecaoVisivel] = useState(false);
+  const [cartoesVisiveis, setCartoesVisiveis] = useState(
+    CARTOES_SOBRE_NOS.map(() => false)
+  );
+  const [cartaoNoModal, setCartaoNoModal] = useState(null);
 
+  const refSecao = useRef(null);
+  const refsDosCartoes = useRef([]);
+
+  /** Anima a entrada da seção quando ela aparece pela primeira vez. */
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisivel(true);
-          observer.disconnect();
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.isIntersecting) {
+          setSecaoVisivel(true);
+          observador.disconnect();
         }
       },
       { threshold: 0.1 }
     );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
+
+    if (refSecao.current) observador.observe(refSecao.current);
+    return () => observador.disconnect();
   }, []);
 
+  /**
+   * Anima os cartões em cascata: o primeiro entra imediatamente, o segundo
+   * 200ms depois, e assim por diante. Cada observador se desliga após disparar.
+   */
   useEffect(() => {
-    const observers = cardsRef.current.map((ref, i) => {
-      if (!ref) return null;
-      const obs = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
+    const temporizadores = [];
+
+    const observadores = refsDosCartoes.current.map((elemento, indice) => {
+      if (!elemento) return null;
+
+      const observador = new IntersectionObserver(
+        ([entrada]) => {
+          if (!entrada.isIntersecting) return;
+
+          temporizadores.push(
             setTimeout(() => {
-              setCardsVisiveis(prev => {
-                const novo = [...prev];
-                novo[i] = true;
-                return novo;
+              setCartoesVisiveis((anterior) => {
+                const atualizado = [...anterior];
+                atualizado[indice] = true;
+                return atualizado;
               });
-            }, i * 200);
-            obs.disconnect();
-          }
+            }, indice * ATRASO_ENTRE_CARTOES_MS)
+          );
+
+          observador.disconnect();
         },
         { threshold: 0.2 }
       );
-      obs.observe(ref);
-      return obs;
+
+      observador.observe(elemento);
+      return observador;
     });
-    return () => observers.forEach(obs => obs?.disconnect());
+
+    // Limpa observadores e temporizadores pendentes ao sair da tela.
+    return () => {
+      observadores.forEach((observador) => observador?.disconnect());
+      temporizadores.forEach(clearTimeout);
+    };
   }, []);
 
-  // Bloqueia scroll do body quando modal aberto
-  useEffect(() => {
-    if (modalCard) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [modalCard]);
+  /** Fecha a janela de leitura. Memorizada porque o modal a usa num efeito. */
+  const fecharModal = useCallback(() => setCartaoNoModal(null), []);
 
   return (
     <>
-    <section id="sobre" ref={sectionRef} className={`sobre-section ${visivel ? 'sobre-visivel' : ''}`}>
-      <div className="sobre-header">
-        <h2 className="sobre-titulo">SOBRE NÓS</h2>
-        <p className="sobre-desc">
-          "Somos uma empresa dedicada à gestão inteligente e reciclagem de resíduos eletrônicos.
-          Nossa missão é liderar a transição para uma economia circular, garantindo que a tecnologia
-          obsoleta não se torne um problema ambiental. Utilizamos uma abordagem 100% sustentável,
-          segura e transparente para minimizar o impacto na natureza, promovendo o descarte
-          consciente e a reciclagem responsável de componentes eletrônicos."
-        </p>
-      </div>
-
-      <h3 className="sobre-nome">
-        ECO <span>TECH</span>
-      </h3>
-
-      <div className="sobre-cards">
-        {cards.map((card, i) => (
-          <div
-            key={card.id}
-            ref={el => (cardsRef.current[i] = el)}
-            className={`sobre-card ${cardsVisiveis[i] ? 'card-visivel' : ''}`}
-            style={{ background: card.cor }}
+      <section
+        id="sobre"
+        ref={refSecao}
+        className={`relative z-10 pb-[100px] pt-20 text-center
+                    transition-[opacity,transform] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]
+                    ${secaoVisivel ? "translate-y-0 opacity-100" : "translate-y-[60px] opacity-0"}`}
+      >
+        <div className="mb-5">
+          {/* Título com o traço verde que se dissolve nas duas pontas */}
+          <h2
+            className="relative mb-4 inline-block text-[clamp(1.4rem,3vw,2rem)] font-black
+                       tracking-[3px] text-carvao-700
+                       after:absolute after:bottom-[-8px] after:left-1/2 after:h-[3px] after:w-1/2
+                       after:-translate-x-1/2 after:rounded-sm
+                       after:bg-[linear-gradient(to_right,transparent,#3da644,transparent)]
+                       after:content-['']"
           >
-            <div className="sobre-card-header">
-              <div className="sobre-card-icone">
-                <i className={`fas ${card.icone}`}></i>
-              </div>
-              <h4>{card.titulo}</h4>
-            </div>
+            SOBRE NÓS
+          </h2>
 
-            <p className="sobre-card-desc">{card.desc}</p>
-            <hr className="sobre-card-divider" />
-
-            <ul className="sobre-card-lista">
-              {card.items.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-
-            <div className="sobre-card-footer">
-              <button
-                className="sobre-btn"
-                onClick={() => setModalCard(card)}
-              >
-                Leia sobre
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-    </section>
-
-    {/* ── MODAL via Portal (renderiza direto no body, fora do contexto da section) ── */}
-    {modalCard && ReactDOM.createPortal(
-      <div className="sobre-modal-overlay" onClick={() => setModalCard(null)}>
-        <div
-          className="sobre-modal-content"
-          onClick={e => e.stopPropagation()}
-        >
-          {/* Cabeçalho */}
-          <div className="sobre-modal-header" style={{ background: modalCard.modalCor }}>
-            <div className="sobre-modal-header-icone">
-              <i className={`fas ${modalCard.icone}`}></i>
-            </div>
-            <h2>{modalCard.titulo}</h2>
-            <button className="sobre-modal-close" onClick={() => setModalCard(null)}>
-              <X size={20} />
-            </button>
-          </div>
-
-          {/* Corpo */}
-          <div className="sobre-modal-body">
-            <p className="sobre-modal-intro">{modalCard.modal.intro}</p>
-
-            <div className="sobre-modal-paragraphs">
-              {modalCard.modal.paragraphs.map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-            </div>
-
-            {/* Destaques */}
-            <div className="sobre-modal-destaques">
-              {modalCard.modal.destaques.map((d, i) => (
-                <div
-                  key={i}
-                  className="sobre-modal-destaque-item"
-                  style={{ borderLeftColor: modalCard.modalCor }}
-                >
-                  <span className="sobre-destaque-icone">{d.icone}</span>
-                  <span className="sobre-destaque-texto">{d.texto}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Link externo */}
-            <a
-              href={modalCard.modal.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sobre-modal-link"
-              style={{ background: modalCard.modalCor }}
-            >
-              {modalCard.modal.linkLabel} <ExternalLink size={14} />
-            </a>
-          </div>
+          <p className="mx-auto mt-5 max-w-[960px] text-center text-[clamp(0.9rem,1.4vw,1.05rem)] leading-[1.7] text-carvao-600">
+            "Somos uma empresa dedicada à gestão inteligente e reciclagem de
+            resíduos eletrônicos. Nossa missão é liderar a transição para uma
+            economia circular, garantindo que a tecnologia obsoleta não se torne
+            um problema ambiental. Utilizamos uma abordagem 100% sustentável,
+            segura e transparente para minimizar o impacto na natureza,
+            promovendo o descarte consciente e a reciclagem responsável de
+            componentes eletrônicos."
+          </p>
         </div>
-      </div>,
-      document.body
-    )}
+
+        <h3 className="my-[30px] mb-12 text-[clamp(3rem,9vw,6rem)] font-black leading-none tracking-[-2px] text-[#1a2e22]">
+          ECO <span className="text-eco-500">TECH</span>
+        </h3>
+
+        {/* Cartões: coluna única no celular, três colunas a partir de 900px */}
+        <div className="mx-auto grid max-w-[420px] grid-cols-1 gap-7 min-[900px]:max-w-[960px] min-[900px]:grid-cols-3">
+          {CARTOES_SOBRE_NOS.map((cartao, indice) => (
+            <div
+              key={cartao.id}
+              ref={(elemento) => (refsDosCartoes.current[indice] = elemento)}
+              style={{ background: cartao.cor }}
+              className={`flex flex-col gap-3 rounded-[20px] px-6 pb-5 pt-7 text-left text-white
+                          shadow-[0_10px_30px_rgba(0,0,0,0.12)]
+                          will-change-[transform,opacity,filter]
+                          transition-[opacity,transform,filter,box-shadow] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]
+                          hover:-translate-y-2 hover:scale-[1.02] hover:shadow-[0_22px_45px_rgba(0,0,0,0.2)]
+                          ${
+                            cartoesVisiveis[indice]
+                              ? "translate-y-0 scale-100 opacity-100 blur-0"
+                              : "translate-y-[120px] scale-75 opacity-0 blur-[4px]"
+                          }`}
+            >
+              <div className="flex items-center gap-[14px]">
+                <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[10px] bg-white/25 text-[1.2rem]">
+                  <i className={`fas ${cartao.icone}`}></i>
+                </div>
+                <h4 className="m-0 text-[1.05rem] font-extrabold">{cartao.titulo}</h4>
+              </div>
+
+              <p className="m-0 text-[0.9rem] font-bold leading-[1.5] opacity-95">
+                {cartao.desc}
+              </p>
+
+              <hr className="m-0 border-0 border-t border-white/35" />
+
+              {/* flex-1 empurra o botão para a base, alinhando os três cartões */}
+              <ul className="m-0 flex flex-1 list-none flex-col gap-1.5 p-0">
+                {cartao.items.map((item, indiceItem) => (
+                  <li
+                    key={indiceItem}
+                    /* O marcador "•" é desenhado pelo ::before para poder ter
+                       opacidade diferente da do texto. */
+                    className="relative pl-[14px] text-[0.88rem] opacity-90
+                               before:absolute before:left-0 before:opacity-70 before:content-['•']"
+                  >
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setCartaoNoModal(cartao)}
+                  className="cursor-pointer rounded-lg border border-white/40 bg-white/20
+                             px-[18px] py-2 text-[0.85rem] font-bold text-white
+                             transition-[background-color,transform] duration-300
+                             hover:-translate-y-0.5 hover:bg-white/35"
+                >
+                  Leia sobre
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {cartaoNoModal && (
+        <SobreNosModal cartao={cartaoNoModal} aoFechar={fecharModal} />
+      )}
     </>
   );
 };
