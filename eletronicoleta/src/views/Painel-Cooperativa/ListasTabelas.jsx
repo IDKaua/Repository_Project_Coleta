@@ -16,16 +16,6 @@ import {
   TITULO_CARTAO,
 } from "./estilos";
 
-/* Coletores de exemplo, exibidos enquanto a API não responde ou quando a
-   cooperativa ainda não cadastrou ninguém.
-   ATENÇÃO: são os mesmos nomes e CPFs que o back-end cria automaticamente em
-   ColetaController.atribuirColetor — dado de teste que acabou em produção. */
-const COLETORES_DE_EXEMPLO = [
-  { id: 1, nome: "Carlos Silva", cpf: "123.456.789-00", email: "carlos@email.com", status: "Ativo", placaVeiculo: "ABC-1234", cnh: "123456" },
-  { id: 2, nome: "Ana Souza", cpf: "987.654.321-00", email: "ana@email.com", status: "Em Rota", placaVeiculo: "XYZ-5678", cnh: "789012" },
-  { id: 3, nome: "João Ferreira", cpf: "456.123.789-00", email: "joao@email.com", status: "Inativo", placaVeiculo: "DEF-9012", cnh: "345678" },
-];
-
 /* Contêineres exibidos na terceira lista.
    ATENÇÃO: dado fixo — o back-end não tem entidade de contêiner ainda. */
 const CONTEINERES_DE_EXEMPLO = [
@@ -63,7 +53,7 @@ const formatarCPF = (valor) =>
  */
 export const ListaColetores = forwardRef(
   ({ onSelect, estaAtribuindo, onCancelar }, ref) => {
-    const [coletores, setColetores] = useState(COLETORES_DE_EXEMPLO);
+    const [coletores, setColetores] = useState([]);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
     const [formData, setFormData] = useState({ nome: "", cpf: "", email: "" });
 
@@ -72,8 +62,9 @@ export const ListaColetores = forwardRef(
 
     /**
      * Busca os coletores desta cooperativa.
-     * Se a API não devolver nenhum, os exemplos continuam na tela para ela não
-     * ficar vazia durante a demonstração.
+     * A lista reflete exatamente o que o banco tem: se vier vazia, a tela diz
+     * que não há coletor cadastrado. Antes havia três coletores de exemplo aqui,
+     * e selecionar um deles fazia o back-end criar a pessoa no banco de verdade.
      */
     useEffect(() => {
       if (!idDaCooperativa || usuarioLogado?.tipoUsuario !== "COOPERATIVA") return;
@@ -82,7 +73,7 @@ export const ListaColetores = forwardRef(
         try {
           const dados = await requisitar(rotas.coletoresDaCooperativa(idDaCooperativa));
 
-          if (Array.isArray(dados) && dados.length > 0) {
+          if (Array.isArray(dados)) {
             setColetores(
               dados.map((coletor) => ({
                 id: coletor.id,
@@ -260,6 +251,15 @@ export const ListaColetores = forwardRef(
             </thead>
 
             <tbody>
+              {/* Sem coletor cadastrado, a tabela ficaria so com o cabecalho. */}
+              {coletores.length === 0 && (
+                <tr>
+                  <td className={CELULA} colSpan={4}>
+                    Nenhum coletor cadastrado. Use 'Novo Coletor' para cadastrar o primeiro.
+                  </td>
+                </tr>
+              )}
+
               {coletores.map((coletor) => {
                 const podeSerEscolhido = estaAtribuindo && coletor.status === "Ativo";
 

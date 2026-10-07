@@ -251,12 +251,12 @@ const Rastreio = () => {
 
                   <div className="min-w-0 flex-1">
                     <p className="m-0 mb-1 overflow-hidden text-ellipsis whitespace-nowrap text-base font-bold text-[#222]">
-                      {coletaAtiva.coletor?.nome || "Carlos Silva"}
+                      {coletaAtiva.coletor?.nome || "Coletor ainda não definido"}
                     </p>
                     <p className="m-0 text-[13px] text-[#888]">
                       {coletaAtiva.coletor?.placaVeiculo
                         ? `Van · ${coletaAtiva.coletor.placaVeiculo}`
-                        : "Van · ABC-1234"}
+                        : "Veículo não informado"}
                     </p>
                   </div>
                 </div>

@@ -71,34 +71,15 @@ public class ColetaController {
             return ResponseEntity.status(404).body("Erro: Coleta não encontrada!");
         }
 
+        // Antes, se o id não existisse, a gente criava um coletor fictício aqui para os testes.
+        // Isso acabou criando gente de verdade no banco, com CPF e senha que estão no código!
         Optional<Coletor> coletorOpt = coletorRepository.findById(coletorId);
-        Coletor coletor = null;
 
-        if (coletorOpt.isPresent()) {
-            coletor = coletorOpt.get();
-        } else {
-            // Se o coletor não existir no banco (caso de IDs mockados iniciais 1, 2 ou 3 do React),
-            // nós o criamos automaticamente no banco para evitar falhas e permitir testes perfeitos!
-            String documentoMock = (coletorId == 1) ? "123.456.789-00" : ((coletorId == 2) ? "987.654.321-00" : "456.123.789-00");
-            
-            // Busca por CPF para garantir que não haja duplicatas
-            coletor = coletorRepository.findAll().stream()
-                .filter(c -> documentoMock.equals(c.getDocumento()))
-                .findFirst()
-                .orElse(null);
-
-            if (coletor == null) {
-                Coletor novoColetor = new Coletor();
-                novoColetor.setNome((coletorId == 1) ? "Carlos Silva" : ((coletorId == 2) ? "Ana Souza" : "João Ferreira"));
-                novoColetor.setDocumento(documentoMock);
-                novoColetor.setEmail((coletorId == 1) ? "carlos@email.com" : ((coletorId == 2) ? "ana@email.com" : "joao@email.com"));
-                novoColetor.setSenha("senhaColetor123");
-                novoColetor.setTipoUsuario("COLETOR");
-                novoColetor.setPlacaVeiculo((coletorId == 1) ? "ABC-1234" : ((coletorId == 2) ? "XYZ-5678" : "DEF-9012"));
-                novoColetor.setCnh("123456");
-                coletor = coletorRepository.save(novoColetor);
-            }
+        if (coletorOpt.isEmpty()) {
+            return ResponseEntity.status(404).body("Erro: Coletor " + coletorId + " não encontrado!");
         }
+
+        Coletor coletor = coletorOpt.get();
 
         Coleta coleta = coletaOpt.get();
         coleta.setColetor(coletor);
