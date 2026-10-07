@@ -95,7 +95,7 @@ function AjustarCamera({ userLoc, truckPos }) {
   return null;
 }
 
-const MapCard = ({ coleta, coletaId, onChegou, coletado }) => {
+const MapCard = ({ coleta, coletaId, onChegou, onFinalizada, coletado }) => {
   const [destinoLoc, setDestinoLoc] = useState(() => {
     if (coleta?.latitude && coleta?.longitude) {
       return [coleta.latitude, coleta.longitude];
@@ -116,11 +116,13 @@ const MapCard = ({ coleta, coletaId, onChegou, coletado }) => {
   const watchIdRef           = useRef(null); 
   const stompClientRef       = useRef(null);
   const onChegouRef          = useRef(onChegou);
+  const onFinalizadaRef      = useRef(onFinalizada);
   const destinoLocRef        = useRef(destinoLoc);
   const ultimaPosicaoRotaRef = useRef(null);
   const cronometroRef        = useRef(null); // Ref do temporizador de 1 segundo
 
   useEffect(() => { onChegouRef.current = onChegou; }, [onChegou]);
+  useEffect(() => { onFinalizadaRef.current = onFinalizada; }, [onFinalizada]);
   useEffect(() => { destinoLocRef.current = destinoLoc; }, [destinoLoc]);
 
   /* Descobre o destino da coleta.
@@ -309,8 +311,11 @@ const MapCard = ({ coleta, coletaId, onChegou, coletado }) => {
 
       if (response.ok) {
         alert("✨ Coleta finalizada com sucesso!");
-        pararRota(); 
-        if (onChegouRef.current) onChegouRef.current(); 
+        pararRota();
+
+        // Avisa a tela do coletor que ESTA coleta acabou. É diferente de chegar
+        // ao destino: só aqui o status virou COLETADO no banco.
+        if (onFinalizadaRef.current) onFinalizadaRef.current();
       } else {
         alert("Erro ao finalizar a coleta no servidor.");
       }
