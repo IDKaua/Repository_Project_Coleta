@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,6 +31,9 @@ public class CooperativaController {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -37,6 +41,9 @@ public class CooperativaController {
     @PostMapping("/{idCoop}/cadastrar-coletor")
     @Transactional
     public ResponseEntity<?> cadastrarColetor(@PathVariable Long idCoop, @RequestBody Coletor novoColetor) {
+        if (novoColetor.getSenha() == null || novoColetor.getSenha().isBlank()) {
+            return ResponseEntity.badRequest().body("Erro: a senha do coletor é obrigatória.");
+        }
 
         // 1. Tenta buscar a cooperativa normalmente (tabela JOINED)
         Optional<Cooperativa> coopOpt = cooperativaRepository.findById(idCoop);
@@ -67,6 +74,8 @@ public class CooperativaController {
         try {
             novoColetor.setCooperativa(coopOpt.get());
             novoColetor.setTipoUsuario("COLETOR");
+            novoColetor.setSenha(passwordEncoder.encode(novoColetor.getSenha()));
+
             Coletor salvo = coletorRepository.save(novoColetor);
             return ResponseEntity.ok("Coletor " + salvo.getNome() + " cadastrado com sucesso!");
         } catch (Exception e) {

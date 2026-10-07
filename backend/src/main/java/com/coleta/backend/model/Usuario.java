@@ -1,5 +1,6 @@
 package com.coleta.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -16,7 +17,13 @@ public class Usuario {
     private String documento; // Guarda o CPF se for morador, ou CNPJ se for cooperativa
     
     private String telefone;
+
+    // A senha fica guardada como hash do BCrypt, nunca como o usuário digitou.
+    // WRITE_ONLY quer dizer: o JSON que chega pode trazer a senha, mas o que sai nunca leva.
+    // Era assim que o /coletas/all entregava a senha de todo mundo sem precisar de login!
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
+
     private String tipoUsuario; // Vamos escrever "MORADOR" ou "COOPERATIVA" aqui
 
     // Campos de Endereço (juntando as duas telas)
