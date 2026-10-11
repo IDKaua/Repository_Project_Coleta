@@ -82,9 +82,9 @@ const PainelCooperativa = () => {
 
     try {
       const [minhas, abertas, jaRecusadas] = await Promise.all([
-        requisitar(rotas.coletasDaCooperativa(idDaCooperativa)),
-        requisitar(rotas.coletasDisponiveis(idDaCooperativa)),
-        requisitar(rotas.coletasRecusadas(idDaCooperativa)),
+        requisitar(rotas.minhasColetas()),
+        requisitar(rotas.coletasDisponiveis()),
+        requisitar(rotas.coletasRecusadas()),
       ]);
 
       if (Array.isArray(minhas)) setColetas(minhas.map(formatarColeta));
@@ -105,7 +105,7 @@ const PainelCooperativa = () => {
    */
   const handleAceitarColeta = async (idColeta) => {
     try {
-      await requisitar(rotas.aceitarColeta(idColeta, idDaCooperativa), { metodo: "PUT" });
+      await requisitar(rotas.aceitarColeta(idColeta), { metodo: "PUT" });
       toast.success("Coleta aceita! Agora é só atribuir um coletor.");
     } catch (erro) {
       toast.error(erro.message || "Não foi possível aceitar a coleta.");
@@ -118,7 +118,7 @@ const PainelCooperativa = () => {
   /** Tira a coleta do mural desta cooperativa. As outras continuam vendo. */
   const handleRecusarColeta = async (idColeta) => {
     try {
-      await requisitar(rotas.recusarColeta(idColeta, idDaCooperativa), { metodo: "PUT" });
+      await requisitar(rotas.recusarColeta(idColeta), { metodo: "PUT" });
     } catch (erro) {
       toast.error(erro.message || "Não foi possível recusar a coleta.");
     } finally {
@@ -129,7 +129,7 @@ const PainelCooperativa = () => {
   /** Desfaz a recusa: a coleta volta para o mural desta cooperativa. */
   const handleDevolverAoMural = async (idColeta) => {
     try {
-      await requisitar(rotas.recusarColeta(idColeta, idDaCooperativa), { metodo: "DELETE" });
+      await requisitar(rotas.recusarColeta(idColeta), { metodo: "DELETE" });
     } catch (erro) {
       toast.error(erro.message || "Não foi possível devolver a coleta.");
     } finally {
@@ -164,7 +164,7 @@ const PainelCooperativa = () => {
 
     if (coletor?.id) {
       try {
-        await requisitar(rotas.atribuirColetor(idColeta, coletor.id, idDaCooperativa), {
+        await requisitar(rotas.atribuirColetor(idColeta, coletor.id), {
           metodo: "PUT",
         });
 
@@ -183,7 +183,7 @@ const PainelCooperativa = () => {
   /** Marca a coleta como concluída. */
   const handleFinalizarColeta = async (id) => {
     try {
-      await requisitar(rotas.finalizarColeta(id, idDaCooperativa), { metodo: "PUT" });
+      await requisitar(rotas.finalizarColeta(id), { metodo: "PUT" });
       toast.success(`Coleta #${id} finalizada com sucesso!`);
       buscarColetas();
     } catch (erro) {
@@ -195,7 +195,7 @@ const PainelCooperativa = () => {
   /** Exclui a coleta e a remove da tabela sem esperar a próxima atualização. */
   const handleExcluirColeta = async (id) => {
     try {
-      const mensagem = await requisitar(rotas.excluirColeta(id, idDaCooperativa), {
+      const mensagem = await requisitar(rotas.excluirColeta(id), {
         metodo: "DELETE",
       });
 

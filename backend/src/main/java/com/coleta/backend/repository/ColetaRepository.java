@@ -23,6 +23,9 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
     // Busca todas as coletas de um coletor
     List<Coleta> findByColetorId(Long coletorId);
 
+    // Tudo que este morador já pediu, para o histórico dele
+    List<Coleta> findByMoradorId(Long moradorId);
+
     // As coletas que já são desta cooperativa
     List<Coleta> findByCooperativaId(Long cooperativaId);
 

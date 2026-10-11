@@ -58,28 +58,6 @@ public class UsuarioService {
         return usuario;
     }
 
-    // O login do coletor pede só o CPF. Isso é um buraco conhecido, que entra
-    // junto com a autenticação de verdade das rotas.
-    public Coletor autenticarColetor(String documento) {
-        return coletorRepository.findByDocumento(documento)
-                .orElseThrow(() -> new ResourceNotFoundException("Coletor não encontrado com este CPF!"));
-    }
-
-    public Coletor cadastrarFuncionario(Long idCoo, Coletor novoColetor) {
-        exigirSenha(novoColetor.getSenha(), "Erro: a senha do coletor é obrigatória.");
-
-        // Esta rota responde 400 quando a cooperativa não existe, enquanto a
-        // /api/cooperativas responde 404 no mesmo caso. Mantive como estava.
-        Cooperativa cooperativa = cooperativaRepository.findById(idCoo)
-                .orElseThrow(() -> new BusinessRuleException("Erro: Cooperativa não encontrada!"));
-
-        novoColetor.setCooperativa(cooperativa);
-        novoColetor.setTipoUsuario("COLETOR");
-        novoColetor.setSenha(passwordEncoder.encode(novoColetor.getSenha()));
-
-        return coletorRepository.save(novoColetor);
-    }
-
     // Instancia a classe filha para forçar a criação na tabela cooperativa
     private Usuario cadastrarCooperativa(Usuario dados) {
         Cooperativa coop = new Cooperativa();

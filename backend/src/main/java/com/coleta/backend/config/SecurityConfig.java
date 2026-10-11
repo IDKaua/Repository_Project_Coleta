@@ -82,32 +82,35 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/usuarios/cadastrar",
                         "/api/usuarios/login",
-                        "/api/usuarios/login-coletor",
                         "/api/usuarios/logout").permitAll()
 
                 // Responde 401 por conta própria quando não há ninguém logado
                 .requestMatchers(HttpMethod.GET, "/api/usuarios/eu").permitAll()
+
+                /* Quando uma exceção escapa, o Tomcat redespacha para /error.
+                   Sem liberar este caminho, a cadeia de segurança avalia o
+                   redespacho como anônimo e responde 401 — o front entende que
+                   a sessão venceu e desloga a pessoa, escondendo o erro real. */
+                .requestMatchers("/error").permitAll()
 
                 // O rastreio em tempo real ainda não autentica — é a fase 6
                 .requestMatchers("/ws/**").permitAll()
 
                 // Só a cooperativa mexe no mural e na própria equipe
                 .requestMatchers("/api/cooperativas/**").hasRole("COOPERATIVA")
-                .requestMatchers("/api/usuarios/cooperativa/**").hasRole("COOPERATIVA")
                 .requestMatchers(
-                        "/api/coletas/disponiveis/**",
-                        "/api/coletas/recusadas/**",
-                        "/api/coletas/cooperativa/**",
+                        "/api/coletas/disponiveis",
+                        "/api/coletas/recusadas",
                         "/api/coletas/aceitar/**",
                         "/api/coletas/recusar/**",
                         "/api/coletas/atribuir/**",
                         "/api/coletas/excluir/**").hasRole("COOPERATIVA")
 
                 // Só o morador pede coleta
-                .requestMatchers(HttpMethod.POST, "/api/coletas/solicitar/**").hasRole("MORADOR")
+                .requestMatchers(HttpMethod.POST, "/api/coletas/solicitar").hasRole("MORADOR")
 
-                // A fila do coletor em campo
-                .requestMatchers(HttpMethod.GET, "/api/coletas/coletor/**").hasRole("COLETOR")
+                // O perfil do coletor em campo
+                .requestMatchers(HttpMethod.GET, "/api/coletores/eu").hasRole("COLETOR")
 
                 /* O resto exige login, sem exigir perfil. Finalizar coleta cai
                    aqui de propósito: cooperativa, coletor e morador podem, e

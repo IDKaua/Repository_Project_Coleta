@@ -46,8 +46,12 @@ function Coletor() {
 
     const buscarColetasAtribuidas = async () => {
       try {
-        const dados = await requisitar(rotas.coletasAtivasDoColetor(usuario.id));
-        const lista = Array.isArray(dados) ? dados : [];
+        /* O back-end identifica o coletor pelo token. Aqui ficam só as que
+           ele ainda precisa atender; as concluídas saem da tela. */
+        const dados = await requisitar(rotas.minhasColetas());
+        const lista = Array.isArray(dados)
+          ? dados.filter((item) => item.status !== "COLETADO")
+          : [];
 
         setColetas(lista);
         setIdEmAtendimento(lista[0]?.id ?? null);

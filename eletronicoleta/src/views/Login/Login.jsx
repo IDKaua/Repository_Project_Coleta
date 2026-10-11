@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { requisitar, rotas } from "../../services/api";
 import { rotaDoPainel, salvarUsuarioLogado } from "../../services/autenticacao";
 
@@ -23,16 +23,15 @@ const CLASSES_ROTULO = "mb-2 block font-semibold text-[#333]";
  */
 const Login = () => {
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [identificador, setIdentificador] = useState("");
   const [senha, setSenha] = useState("");
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [erro, setErro] = useState("");
 
-  /* A tela de login do coletor é aberta a partir do cartão "COLETOR" da home,
-     que envia esta marcação junto com a navegação. */
-  const ehLoginDeColetor = location.state?.type === "coletor";
+  /* O coletor entra como qualquer outro: CPF e a senha que ele mesmo escolheu
+     ao se cadastrar. Antes existia um fluxo separado que pedia só o CPF — quem
+     soubesse o número de alguém entrava no painel dele. */
 
   /**
    * Formata o que o usuário digita como CPF (000.000.000-00) ou como
@@ -73,8 +72,7 @@ const Login = () => {
   const handleSubmit = async (evento) => {
     evento.preventDefault();
 
-    // O coletor não informa senha, então esta validação não se aplica a ele.
-    if (!ehLoginDeColetor && senha.length < TAMANHO_MINIMO_DA_SENHA) {
+    if (senha.length < TAMANHO_MINIMO_DA_SENHA) {
       setErro(`A senha deve ter pelo menos ${TAMANHO_MINIMO_DA_SENHA} caracteres.`);
       return;
     }
@@ -82,20 +80,12 @@ const Login = () => {
     setErro("");
 
     try {
-      /* O coletor foi cadastrado com o CPF sem pontuação, enquanto morador e
-         cooperativa foram salvos com a máscara. Por isso o documento é enviado
-         em formatos diferentes conforme o fluxo. */
-      const documento = ehLoginDeColetor
-        ? identificador.replace(/\D/g, "")
-        : identificador;
+      const documento = identificador;
 
-      const usuario = await requisitar(
-        ehLoginDeColetor ? rotas.loginColetor() : rotas.login(),
-        {
-          metodo: "POST",
-          corpo: ehLoginDeColetor ? { documento } : { documento, senha },
-        }
-      );
+      const usuario = await requisitar(rotas.login(), {
+        metodo: "POST",
+        corpo: { documento, senha },
+      });
 
       // Guarda a sessão e avisa o cabeçalho, que passa a mostrar o nome.
       salvarUsuarioLogado(usuario);
@@ -130,29 +120,25 @@ const Login = () => {
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* Documento: CPF para o coletor, CPF ou CNPJ para os demais */}
+          {/* Documento: CPF para pessoas, CNPJ para cooperativas */}
           <div className="mb-5 text-left">
             <label htmlFor="identificador" className={CLASSES_ROTULO}>
-              {ehLoginDeColetor ? "CPF" : "CPF ou CNPJ"}
+              CPF ou CNPJ
             </label>
             <input
               type="text"
               id="identificador"
-              placeholder={
-                ehLoginDeColetor ? "Digite seu CPF" : "Digite seu CPF ou CNPJ"
-              }
+              placeholder="Digite seu CPF ou CNPJ"
               value={identificador}
               onChange={handleIdentificadorChange}
               required
-              maxLength={ehLoginDeColetor ? 14 : 18}
+              maxLength={18}
               className={CLASSES_CAMPO}
             />
           </div>
 
-          {/* Senha: escondida no fluxo do coletor */}
-          {!ehLoginDeColetor && (
-            <div className="mb-5 text-left">
-              <label htmlFor="senha" className={CLASSES_ROTULO}>
+          <div className="mb-5 text-left">
+            <label htmlFor="senha" className={CLASSES_ROTULO}>
                 Senha
               </label>
 
@@ -184,9 +170,8 @@ const Login = () => {
                 >
                   <i className={`fas ${senhaVisivel ? "fa-eye-slash" : "fa-eye"}`}></i>
                 </button>
-              </div>
             </div>
-          )}
+          </div>
 
           {erro && (
             <span className="mt-[5px] block text-xs text-[#ff4d4d]">{erro}</span>

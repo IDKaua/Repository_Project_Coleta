@@ -69,24 +69,6 @@ public class UsuarioController {
                 .body("Sessão encerrada.");
     }
 
-    // Rota 3: Login do Coletor (apenas CPF, sem senha)
-    @PostMapping("/login-coletor")
-    public ResponseEntity<?> loginColetor(@RequestBody Map<String, String> credenciais, HttpServletRequest requisicao) {
-        Coletor coletor = usuarioService.autenticarColetor(credenciais.get("documento"));
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, criarCookie(coletor, requisicao).toString())
-                .body(coletor);
-    }
-
-    // Rota 4: A rota administrativa (Cooperativa cadastra Coletor)
-    @PostMapping("/cooperativa/{idCoo}/cadastrar-coletor")
-    public ResponseEntity<?> cadastrarFuncionario(@PathVariable Long idCoo, @RequestBody Coletor novoColetor) {
-        Coletor salvo = usuarioService.cadastrarFuncionario(idCoo, novoColetor);
-
-        return ResponseEntity.ok("Coletor cadastrado com sucesso pela empresa " + salvo.getCooperativa().getNome());
-    }
-
     /* O cookie só leva a marca "Secure" quando a conexão é HTTPS. Em
        http://localhost o navegador descartaria um cookie Secure, e ninguém
        conseguiria entrar durante o desenvolvimento. */

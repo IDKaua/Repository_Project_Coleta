@@ -54,38 +54,31 @@ export const rotas = {
   // ----- Usuários e autenticação -----
   cadastrarUsuario: () => `${API_URL}/api/usuarios/cadastrar`,
   login: () => `${API_URL}/api/usuarios/login`,
-  loginColetor: () => `${API_URL}/api/usuarios/login-coletor`,
 
-  // ----- Coletas -----
-  listarColetas: () => `${API_URL}/api/coletas/all`,
-  solicitarColeta: (usuarioId) => `${API_URL}/api/coletas/solicitar/${usuarioId}`,
-  atribuirColetor: (coletaId, coletorId, cooperativaId) =>
-    `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}/${cooperativaId}`,
-  // usuarioId identifica quem finaliza: cooperativa, coletor ou morador
-  finalizarColeta: (coletaId, usuarioId) =>
-    `${API_URL}/api/coletas/finalizar/${coletaId}/${usuarioId}`,
-  excluirColeta: (coletaId, cooperativaId) =>
-    `${API_URL}/api/coletas/excluir/${coletaId}/${cooperativaId}`,
-  coletasAtivasDoColetor: (coletorId) =>
-    `${API_URL}/api/coletas/coletor/${coletorId}/ativos`,
+  /* ----- Coletas -----
+     Nenhuma destas leva id de quem está agindo: o back-end tira do token.
+     Antes bastava trocar o número na URL para agir por outra cooperativa. */
+  minhasColetas: () => `${API_URL}/api/coletas/minhas`,
+  solicitarColeta: () => `${API_URL}/api/coletas/solicitar`,
+  atribuirColetor: (coletaId, coletorId) =>
+    `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,
+  finalizarColeta: (coletaId) => `${API_URL}/api/coletas/finalizar/${coletaId}`,
+  excluirColeta: (coletaId) => `${API_URL}/api/coletas/excluir/${coletaId}`,
 
   // ----- Mural de coletas (a cooperativa aceita ou recusa) -----
-  coletasDisponiveis: (cooperativaId) =>
-    `${API_URL}/api/coletas/disponiveis/${cooperativaId}`,
-  coletasDaCooperativa: (cooperativaId) =>
-    `${API_URL}/api/coletas/cooperativa/${cooperativaId}`,
-  coletasRecusadas: (cooperativaId) =>
-    `${API_URL}/api/coletas/recusadas/${cooperativaId}`,
-  aceitarColeta: (coletaId, cooperativaId) =>
-    `${API_URL}/api/coletas/aceitar/${coletaId}/${cooperativaId}`,
-  recusarColeta: (coletaId, cooperativaId) =>
-    `${API_URL}/api/coletas/recusar/${coletaId}/${cooperativaId}`,
+  coletasDisponiveis: () => `${API_URL}/api/coletas/disponiveis`,
+  coletasRecusadas: () => `${API_URL}/api/coletas/recusadas`,
+  aceitarColeta: (coletaId) => `${API_URL}/api/coletas/aceitar/${coletaId}`,
+  recusarColeta: (coletaId) => `${API_URL}/api/coletas/recusar/${coletaId}`,
 
   // ----- Cooperativas -----
-  coletoresDaCooperativa: (cooperativaId) =>
-    `${API_URL}/api/cooperativas/${cooperativaId}/meus-coletores`,
-  cadastrarColetor: (cooperativaId) =>
-    `${API_URL}/api/cooperativas/${cooperativaId}/cadastrar-coletor`,
+  coletoresDaCooperativa: () => `${API_URL}/api/cooperativas/meus-coletores`,
+  // Passo 1 do cadastro de coletor: achar a pessoa que já se cadastrou
+  buscarCandidato: (documento) =>
+    `${API_URL}/api/cooperativas/buscar-candidato?documento=${encodeURIComponent(documento)}`,
+  cadastrarColetor: () => `${API_URL}/api/cooperativas/cadastrar-coletor`,
+  removerColetor: (coletorId) =>
+    `${API_URL}/api/cooperativas/coletores/${coletorId}`,
 };
 
 /* --------------------------------------------------------------------------

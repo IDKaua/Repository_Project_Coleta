@@ -198,7 +198,7 @@ const SolicitarColeta = () => {
     };
 
     try {
-      await requisitar(rotas.solicitarColeta(usuarioLogado.id), {
+      await requisitar(rotas.solicitarColeta(), {
         metodo: "POST",
         corpo: dadosParaApi,
       });

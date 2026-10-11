@@ -85,7 +85,7 @@ const Header = () => {
     }
 
     try {
-      const coletas = await requisitar(rotas.listarColetas());
+      const coletas = await requisitar(rotas.minhasColetas());
       if (!Array.isArray(coletas)) return;
 
       const coletaAtiva = coletas.find(

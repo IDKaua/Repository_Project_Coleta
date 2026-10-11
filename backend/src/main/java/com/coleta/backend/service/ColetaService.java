@@ -87,8 +87,12 @@ public class ColetaService {
         coletaRepository.save(coleta);
     }
 
-    public List<Coleta> listarTodas() {
-        return coletaRepository.findAll();
+    public List<Coleta> listarDoMorador(Long moradorId) {
+        return coletaRepository.findByMoradorId(moradorId);
+    }
+
+    public List<Coleta> listarDoColetor(Long coletorId) {
+        return coletaRepository.findByColetorId(coletorId);
     }
 
     // O mural daquela cooperativa: o que ninguém pegou e ela não recusou

@@ -1,9 +1,11 @@
-import React, { useState, useEffect, forwardRef } from "react";
+import React, { useCallback, useEffect, useState, forwardRef } from "react";
 import Campo from "../../components/FormCampo/Formulario";
+import Swal from "sweetalert2";
 import { requisitar, rotas } from "../../services/api";
 import { lerUsuarioLogado } from "../../services/autenticacao";
 import {
   BOTAO_CANCELAR,
+  BOTAO_EXCLUIR,
   BOTAO_NOVO,
   CABECALHO_CARTAO,
   CARTAO_PAINEL,
@@ -55,7 +57,12 @@ export const ListaColetores = forwardRef(
   ({ onSelect, estaAtribuindo, onCancelar }, ref) => {
     const [coletores, setColetores] = useState([]);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
-    const [formData, setFormData] = useState({ nome: "", cpf: "", email: "" });
+    const [formData, setFormData] = useState({ cpf: "", placaVeiculo: "" });
+
+    /* Quem o CPF digitado encontrou. Fica null até a cooperativa buscar, e é
+       o que ela confere antes de confirmar. */
+    const [candidato, setCandidato] = useState(null);
+    const [buscando, setBuscando] = useState(false);
 
     const usuarioLogado = lerUsuarioLogado();
     const idDaCooperativa = usuarioLogado?.id;
@@ -63,69 +70,12 @@ export const ListaColetores = forwardRef(
     /**
      * Busca os coletores desta cooperativa.
      * A lista reflete exatamente o que o banco tem: se vier vazia, a tela diz
-     * que não há coletor cadastrado. Antes havia três coletores de exemplo aqui,
-     * e selecionar um deles fazia o back-end criar a pessoa no banco de verdade.
+     * que não há coletor cadastrado.
      */
-    useEffect(() => {
-      if (!idDaCooperativa || usuarioLogado?.tipoUsuario !== "COOPERATIVA") return;
-
-      const carregarColetores = async () => {
-        try {
-          const dados = await requisitar(rotas.coletoresDaCooperativa(idDaCooperativa));
-
-          if (Array.isArray(dados)) {
-            setColetores(
-              dados.map((coletor) => ({
-                id: coletor.id,
-                nome: coletor.nome,
-                cpf: coletor.documento || "",
-                email: coletor.email || "",
-                status: "Ativo",
-                placaVeiculo: coletor.placaVeiculo || "ABC-1234",
-                cnh: coletor.cnh || "123456",
-              }))
-            );
-          }
-        } catch (erro) {
-          console.error("Erro ao carregar os coletores:", erro);
-        }
-      };
-
-      carregarColetores();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [idDaCooperativa]);
-
-    /** Cadastra um coletor novo vinculado a esta cooperativa. */
-    const handleSalvar = async (evento) => {
-      evento.preventDefault();
-
-      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
-        alert("Por favor, insira um CPF válido com 11 dígitos.");
-        return;
-      }
-
-      /* ATENÇÃO: a senha e os dados do veículo são fixos porque o formulário
-         não os pede. Todo coletor nasce com a mesma senha conhecida — item a
-         corrigir junto com a autenticação do back-end. */
-      const novoColetor = {
-        nome: formData.nome,
-        documento: formData.cpf.replace(/\D/g, ""),
-        email: formData.email,
-        senha: "senhaColetor123",
-        telefone: "82999999999",
-        tipoUsuario: "COLETOR",
-        cnh: "123456789",
-        placaVeiculo: "ABC-1234",
-      };
-
+    const carregarColetores = useCallback(async () => {
       try {
-        await requisitar(rotas.cadastrarColetor(idDaCooperativa), {
-          metodo: "POST",
-          corpo: novoColetor,
-        });
+        const dados = await requisitar(rotas.coletoresDaCooperativa());
 
-        // Recarrega a lista para trazer o id gerado pelo banco.
-        const dados = await requisitar(rotas.coletoresDaCooperativa(idDaCooperativa));
         if (Array.isArray(dados)) {
           setColetores(
             dados.map((coletor) => ({
@@ -134,17 +84,119 @@ export const ListaColetores = forwardRef(
               cpf: coletor.documento || "",
               email: coletor.email || "",
               status: "Ativo",
-              placaVeiculo: coletor.placaVeiculo || "ABC-1234",
-              cnh: coletor.cnh || "123456",
+              placaVeiculo: coletor.placaVeiculo || "",
             }))
           );
         }
+      } catch (erro) {
+        console.error("Erro ao carregar os coletores:", erro);
+      }
+    }, []);
+
+    useEffect(() => {
+      if (!idDaCooperativa || usuarioLogado?.tipoUsuario !== "COOPERATIVA") return;
+
+      carregarColetores();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [idDaCooperativa]);
+
+    /** Tira o coletor da equipe, depois de confirmar. */
+    const handleRemover = async (coletor) => {
+      const resposta = await Swal.fire({
+        icon: "warning",
+        title: `Remover ${coletor.nome} da equipe?`,
+        text:
+          "A conta da pessoa e o histórico de coletas dela continuam existindo. " +
+          "Ela só deixa de fazer parte da sua cooperativa.",
+        showCancelButton: true,
+        confirmButtonText: "Sim, remover",
+        cancelButtonText: "Cancelar",
+        confirmButtonColor: "#dc2626",
+        cancelButtonColor: "#6b7280",
+        reverseButtons: true,
+      });
+
+      if (!resposta.isConfirmed) return;
+
+      try {
+        await requisitar(rotas.removerColetor(coletor.id), { metodo: "DELETE" });
+        await carregarColetores();
+
+        Swal.fire({
+          icon: "success",
+          title: "Coletor removido",
+          text: `${coletor.nome} não faz mais parte da sua equipe.`,
+          timer: 2000,
+          timerProgressBar: true,
+          showConfirmButton: false,
+        });
+      } catch (falha) {
+        // A mensagem vem do back-end, por exemplo quando há coleta em andamento
+        Swal.fire({
+          icon: "error",
+          title: "Não foi possível remover",
+          text: falha.message || "Tente novamente em instantes.",
+          confirmButtonText: "Entendi",
+        });
+      }
+    };
+
+    /** Passo 1: procura a pessoa pelo CPF para a cooperativa conferir. */
+    const handleBuscar = async () => {
+      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
+        Swal.fire({ icon: "warning", title: "Digite um CPF completo, com 11 dígitos.", confirmButtonText: "Entendi" });
+        return;
+      }
+
+      setBuscando(true);
+      setCandidato(null);
+
+      try {
+        const achado = await requisitar(rotas.buscarCandidato(formData.cpf));
+        setCandidato(achado);
+      } catch (falha) {
+        // A mensagem vem do back-end: "Esse CPF não tem cadastro...", por exemplo
+        Swal.fire({ icon: "error", title: falha.message || "Não foi possível buscar esse CPF.", confirmButtonText: "Entendi" });
+      } finally {
+        setBuscando(false);
+      }
+    };
+
+    /** Cadastra um coletor novo vinculado a esta cooperativa. */
+    const handleSalvar = async (evento) => {
+      evento.preventDefault();
+
+      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
+        Swal.fire({ icon: "warning", title: "Por favor, insira um CPF válido com 11 dígitos.", confirmButtonText: "Entendi" });
+        return;
+      }
+
+      if (!formData.placaVeiculo.trim()) {
+        Swal.fire({ icon: "warning", title: "Informe a placa do veículo que este coletor vai usar.", confirmButtonText: "Entendi" });
+        return;
+      }
+
+      try {
+        /* A pessoa já existe no sistema: a cooperativa só a vincula à equipe.
+           Antes esta tela criava um usuário do zero, com a mesma senha para
+           todos escrita no código. Agora cada um escolhe a própria senha ao se
+           cadastrar, e a cooperativa nunca vê senha de ninguém. */
+        await requisitar(rotas.cadastrarColetor(), {
+          metodo: "POST",
+          corpo: {
+            documento: formData.cpf,
+            placaVeiculo: formData.placaVeiculo.trim().toUpperCase(),
+          },
+        });
+
+        await carregarColetores();
 
         setMostrarFormulario(false);
-        setFormData({ nome: "", cpf: "", email: "" });
+        setCandidato(null);
+        setFormData({ cpf: "", placaVeiculo: "" });
       } catch (falha) {
         console.error("Erro ao salvar o coletor:", falha);
-        alert(falha.message || "Erro ao cadastrar coletor.");
+        Swal.fire({ icon: "error", title: falha.message || "Erro ao cadastrar coletor.", confirmButtonText: "Entendi" });
       }
     };
 
@@ -153,7 +205,7 @@ export const ListaColetores = forwardRef(
       if (!estaAtribuindo) return;
 
       if (coletor.status !== "Ativo") {
-        alert(`Este coletor não está disponível. Status: ${coletor.status}`);
+        Swal.fire({ icon: "warning", title: "Coletor indisponível", text: `Status atual: ${coletor.status}`, confirmButtonText: "Entendi" });
         return;
       }
 
@@ -199,41 +251,67 @@ export const ListaColetores = forwardRef(
         {/* ---------- Cadastro de coletor ---------- */}
         {mostrarFormulario && !estaAtribuindo && (
           <div className="mb-5 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5">
-            <form onSubmit={handleSalvar}>
-              <div className="flex flex-wrap gap-4">
-                <Campo
-                  label="Nome Completo"
-                  name="nome"
-                  required
-                  value={formData.nome}
-                  onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
-                />
+            <p className="m-0 mb-4 text-sm text-[#555]">
+              O coletor precisa ter conta no EcoTech. Peça para ele se cadastrar
+              como usuário e informe aqui o CPF que ele usou.
+            </p>
 
+            <form onSubmit={handleSalvar}>
+              <div className="flex flex-wrap items-end gap-4">
                 <Campo
-                  label="CPF"
+                  label="CPF do coletor"
                   name="cpf"
                   required
                   maxLength="14"
+                  inputMode="numeric"
                   placeholder="000.000.000-00"
                   value={formData.cpf}
-                  onChange={(e) =>
-                    setFormData({ ...formData, cpf: formatarCPF(e.target.value) })
-                  }
+                  onChange={(e) => {
+                    setCandidato(null);
+                    setFormData({ ...formData, cpf: formatarCPF(e.target.value) });
+                  }}
                 />
 
-                <Campo
-                  label="E-mail"
-                  name="email"
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                />
+                <button
+                  type="button"
+                  onClick={handleBuscar}
+                  disabled={buscando}
+                  className={`${BOTAO_NOVO} mb-0.5`}
+                >
+                  {buscando ? "Buscando..." : "Buscar"}
+                </button>
               </div>
 
-              <button type="submit" className={`${BOTAO_NOVO} mt-4 w-full`}>
-                Salvar Coletor
-              </button>
+              {/* Só aparece depois de achar: é aqui que a cooperativa confere
+                  se pegou a pessoa certa antes de confirmar. */}
+              {candidato && (
+                <div className="mt-4 rounded-lg border border-eco-600 bg-white p-4">
+                  <p className="m-0 text-sm text-[#555]">Encontrado:</p>
+                  <p className="m-0 text-base font-bold text-[#222]">{candidato.nome}</p>
+                  <p className="m-0 mb-4 text-sm text-[#666]">{candidato.email}</p>
+
+                  <Campo
+                    label="Placa do veículo"
+                    name="placaVeiculo"
+                    required
+                    maxLength="8"
+                    placeholder="ABC-1234"
+                    value={formData.placaVeiculo}
+                    onChange={(e) =>
+                      setFormData({ ...formData, placaVeiculo: e.target.value })
+                    }
+                  />
+
+                  <p className="m-0 mt-2 text-xs text-[#888]">
+                    O morador vê esta placa na tela de rastreio para conferir o
+                    veículo que chegou.
+                  </p>
+
+                  <button type="submit" className={`${BOTAO_NOVO} mt-4 w-full`}>
+                    Confirmar e adicionar à equipe
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         )}
@@ -242,8 +320,8 @@ export const ListaColetores = forwardRef(
           <table className={TABELA}>
             <thead>
               <tr>
-                {["Nome", "CPF", "Email", "Status"].map((coluna) => (
-                  <th key={coluna} className={CELULA_CABECALHO}>
+                {["Nome", "CPF", "Email", "Status", ""].map((coluna) => (
+                  <th key={coluna || "acoes"} className={CELULA_CABECALHO}>
                     {coluna}
                   </th>
                 ))}
@@ -278,6 +356,22 @@ export const ListaColetores = forwardRef(
                       >
                         {coletor.status}
                       </span>
+                    </td>
+
+                    <td className={CELULA}>
+                      {/* stopPropagation porque a linha inteira é clicável no
+                          modo de atribuição — sem isso, remover selecionaria. */}
+                      <button
+                        type="button"
+                        title="Remover da equipe"
+                        onClick={(evento) => {
+                          evento.stopPropagation();
+                          handleRemover(coletor);
+                        }}
+                        className={BOTAO_EXCLUIR}
+                      >
+                        <i className="fas fa-trash" />
+                      </button>
                     </td>
                   </tr>
                 );

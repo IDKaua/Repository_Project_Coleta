@@ -64,7 +64,7 @@ const HistoricoColetas = () => {
 
     const buscarHistorico = async () => {
       try {
-        const coletas = await requisitar(rotas.listarColetas());
+        const coletas = await requisitar(rotas.minhasColetas());
         if (!Array.isArray(coletas)) return;
 
         /* A API devolve as coletas de todo mundo — não existe rota por

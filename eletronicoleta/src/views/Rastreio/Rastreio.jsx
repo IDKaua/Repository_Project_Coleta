@@ -58,7 +58,7 @@ const Rastreio = () => {
 
     const buscarColeta = async () => {
       try {
-        const coletas = await requisitar(rotas.listarColetas());
+        const coletas = await requisitar(rotas.minhasColetas());
         if (!Array.isArray(coletas)) return;
 
         /* A API não filtra por morador, então a filtragem acontece aqui.
@@ -100,7 +100,7 @@ const Rastreio = () => {
     if (!coletaAtiva) return;
 
     try {
-      await requisitar(rotas.finalizarColeta(coletaAtiva.id, idDoUsuario), { metodo: "PUT" });
+      await requisitar(rotas.finalizarColeta(coletaAtiva.id), { metodo: "PUT" });
 
       toast.success("✨ Coleta finalizada com sucesso!");
 

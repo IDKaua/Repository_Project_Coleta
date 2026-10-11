@@ -1,99 +1,103 @@
 package com.coleta.backend.controller;
 
 import com.coleta.backend.model.Coleta;
+import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.ColetaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/* Nenhuma rota aqui recebe o id de quem está agindo: ele vem do token, pelo
+ * @AuthenticationPrincipal. Antes vinha na URL, e bastava trocar o número para
+ * agir em nome de outra cooperativa. O token é assinado pelo servidor, então o
+ * navegador não consegue forjar. */
 @RestController
 @RequestMapping("/api/coletas")
-@CrossOrigin(
-    origins = "http://localhost:5173",
-    allowedHeaders = "*",
-    methods = {
-        RequestMethod.GET,
-        RequestMethod.POST,
-        RequestMethod.PUT,
-        RequestMethod.DELETE,
-        RequestMethod.OPTIONS
-    }
-)
 public class ColetaController {
 
     @Autowired
     private ColetaService coletaService;
 
-    @PostMapping("/solicitar/{usuarioId}")
-    public ResponseEntity<?> solicitarColeta(@PathVariable Long usuarioId, @RequestBody Coleta coleta) {
-        return ResponseEntity.ok(coletaService.solicitar(usuarioId, coleta));
+    /* As coletas que dizem respeito a quem está pedindo. Substituiu a antiga
+     * /all, que entregava as coletas de TODO MUNDO — com endereço e telefone —
+     * para qualquer pessoa logada. */
+    @GetMapping("/minhas")
+    public List<Coleta> minhasColetas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        if (eu.ehCooperativa()) {
+            return coletaService.listarDaCooperativa(eu.id());
+        }
+
+        if (eu.ehColetor()) {
+            return coletaService.listarDoColetor(eu.id());
+        }
+
+        return coletaService.listarDoMorador(eu.id());
     }
 
-    // Rota para a Cooperativa atribuir um coletor à coleta! (Método PUT)
-    @PutMapping("/atribuir/{coletaId}/{coletorId}/{cooperativaId}")
-    public ResponseEntity<?> atribuirColetor(@PathVariable Long coletaId, @PathVariable Long coletorId,
-                                             @PathVariable Long cooperativaId) {
-        return ResponseEntity.ok(coletaService.atribuirColetor(coletaId, coletorId, cooperativaId));
+    @PostMapping("/solicitar")
+    public ResponseEntity<?> solicitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                             @RequestBody Coleta coleta) {
+        return ResponseEntity.ok(coletaService.solicitar(eu.id(), coleta));
     }
 
-    // Rota para a Cooperativa finalizar a coleta! (Método PUT)
-    // O usuarioId identifica quem está finalizando: cooperativa, coletor ou morador
-    @PutMapping("/finalizar/{coletaId}/{usuarioId}")
-    public ResponseEntity<?> finalizarColeta(@PathVariable Long coletaId, @PathVariable Long usuarioId) {
-        coletaService.finalizar(coletaId, usuarioId);
-        return ResponseEntity.ok("Sucesso! Coleta finalizada. O morador foi destravado!");
+    // ----- Mural: só cooperativa chega aqui, pelo SecurityConfig -----
+
+    @GetMapping("/disponiveis")
+    public List<Coleta> disponiveis(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return coletaService.listarDisponiveisPara(eu.id());
     }
 
-    @GetMapping("/all")
-    public List<Coleta> getAllColetas() {
-        return coletaService.listarTodas();
-    }
-
-    // O mural da cooperativa: coletas sem dono que ela ainda não recusou
-    @GetMapping("/disponiveis/{cooperativaId}")
-    public List<Coleta> getDisponiveis(@PathVariable Long cooperativaId) {
-        return coletaService.listarDisponiveisPara(cooperativaId);
-    }
-
-    // As coletas que já são desta cooperativa
-    @GetMapping("/cooperativa/{cooperativaId}")
-    public List<Coleta> getDaCooperativa(@PathVariable Long cooperativaId) {
-        return coletaService.listarDaCooperativa(cooperativaId);
-    }
-
-    @GetMapping("/recusadas/{cooperativaId}")
-    public List<Coleta> getRecusadas(@PathVariable Long cooperativaId) {
-        return coletaService.listarRecusadasPor(cooperativaId);
+    @GetMapping("/recusadas")
+    public List<Coleta> recusadas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return coletaService.listarRecusadasPor(eu.id());
     }
 
     // Quem chamar primeiro leva. Quem chegar depois recebe 400 com o motivo.
-    @PutMapping("/aceitar/{coletaId}/{cooperativaId}")
-    public ResponseEntity<?> aceitarColeta(@PathVariable Long coletaId, @PathVariable Long cooperativaId) {
-        return ResponseEntity.ok(coletaService.aceitar(coletaId, cooperativaId));
+    @PutMapping("/aceitar/{coletaId}")
+    public ResponseEntity<?> aceitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @PathVariable Long coletaId) {
+        return ResponseEntity.ok(coletaService.aceitar(coletaId, eu.id()));
     }
 
-    @PutMapping("/recusar/{coletaId}/{cooperativaId}")
-    public ResponseEntity<?> recusarColeta(@PathVariable Long coletaId, @PathVariable Long cooperativaId) {
-        coletaService.recusar(coletaId, cooperativaId);
+    @PutMapping("/recusar/{coletaId}")
+    public ResponseEntity<?> recusarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @PathVariable Long coletaId) {
+        coletaService.recusar(coletaId, eu.id());
         return ResponseEntity.ok("Coleta recusada.");
     }
 
-    @DeleteMapping("/recusar/{coletaId}/{cooperativaId}")
-    public ResponseEntity<?> desfazerRecusa(@PathVariable Long coletaId, @PathVariable Long cooperativaId) {
-        coletaService.desfazerRecusa(coletaId, cooperativaId);
+    @DeleteMapping("/recusar/{coletaId}")
+    public ResponseEntity<?> desfazerRecusa(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                            @PathVariable Long coletaId) {
+        coletaService.desfazerRecusa(coletaId, eu.id());
         return ResponseEntity.ok("Coleta devolvida ao mural.");
     }
 
-    @GetMapping("/coletor/{coletorId}/ativos")
-    public List<Coleta> getColetasAtivasDoColetor(@PathVariable Long coletorId) {
-        return coletaService.listarAtivasDoColetor(coletorId);
+    // ----- Operação da coleta -----
+
+    @PutMapping("/atribuir/{coletaId}/{coletorId}")
+    public ResponseEntity<?> atribuirColetor(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                             @PathVariable Long coletaId,
+                                             @PathVariable Long coletorId) {
+        return ResponseEntity.ok(coletaService.atribuirColetor(coletaId, coletorId, eu.id()));
     }
 
-    @DeleteMapping("/excluir/{coletaId}/{cooperativaId}")
-    public ResponseEntity<?> excluirColeta(@PathVariable Long coletaId, @PathVariable Long cooperativaId) {
-        coletaService.excluir(coletaId, cooperativaId);
+    // Cooperativa dona, coletor designado e morador podem finalizar. Quem
+    // confere qual dos três é quem está pedindo é o ColetaService.
+    @PutMapping("/finalizar/{coletaId}")
+    public ResponseEntity<?> finalizarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                             @PathVariable Long coletaId) {
+        coletaService.finalizar(coletaId, eu.id());
+        return ResponseEntity.ok("Sucesso! Coleta finalizada. O morador foi destravado!");
+    }
+
+    @DeleteMapping("/excluir/{coletaId}")
+    public ResponseEntity<?> excluirColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @PathVariable Long coletaId) {
+        coletaService.excluir(coletaId, eu.id());
         return ResponseEntity.ok("Coleta excluída com sucesso!");
     }
 }
