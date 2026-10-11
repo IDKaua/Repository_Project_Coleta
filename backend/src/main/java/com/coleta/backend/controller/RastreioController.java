@@ -1,22 +1,45 @@
-package com.coleta.backend.controller; // Ajustado para o seu pacote correto pela foto!
+package com.coleta.backend.controller;
 
+import com.coleta.backend.security.UsuarioPrincipal;
+import com.coleta.backend.service.ColetaService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.CrossOrigin;
+
+import java.security.Principal;
 
 @Controller
-@CrossOrigin(origins = "http://localhost:5173")
 public class RastreioController {
 
-    // Recebe dados de: /app/rastreio/{coletaId}/atualizar
-    // Envia automaticamente para: /topic/rastreio/{coletaId}
+    @Autowired
+    private ColetaService coletaService;
+
+    /* Recebe a posição do coletor e repassa para quem está acompanhando.
+     *
+     * O Principal vem do aperto de mão, que lê o mesmo cookie do resto do
+     * sistema. Só o coletor DESIGNADO para esta coleta pode publicar: antes,
+     * qualquer um conectado mandava coordenada e o caminhão pulava para onde
+     * essa pessoa quisesse na tela do morador.
+     *
+     * Devolver null descarta a mensagem sem avisar quem enviou — não vale dar
+     * pista de qual id existe para quem está tentando adivinhar. */
     @MessageMapping("/rastreio/{coletaId}/atualizar")
     @SendTo("/topic/rastreio/{coletaId}")
-    public CoordenadasDTO atualizarLocalizacao(@DestinationVariable String coletaId, CoordenadasDTO coordenadas) {
-        // O Java recebe a latitude/longitude do coletor e faz o "eco" para o morador e cooperativa
-        return coordenadas; 
+    public CoordenadasDTO atualizarLocalizacao(@DestinationVariable String coletaId,
+                                               CoordenadasDTO coordenadas,
+                                               Principal remetente) {
+
+        if (!(remetente instanceof UsuarioPrincipal principal)) {
+            return null;
+        }
+
+        if (!coletaService.podePublicarPosicao(Long.valueOf(coletaId), principal.usuario().id())) {
+            return null;
+        }
+
+        return coordenadas;
     }
 
     // Classe auxiliar (DTO) para mapear o formato do JSON que vem do React
@@ -29,7 +52,7 @@ public class RastreioController {
         }
 
         public void setLat(double lat) {
-            this.lat = lat; // <-- Era aqui que faltava fechar bonitinho!
+            this.lat = lat;
         }
 
         public double getLng() {

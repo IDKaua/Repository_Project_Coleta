@@ -175,6 +175,32 @@ public class ColetaService {
         coletaRepository.deleteById(coletaId);
     }
 
+    /* Quem pode PUBLICAR a posição de uma coleta: só o coletor designado.
+     * Sem isto, qualquer pessoa conectada mandava coordenada e o caminhão
+     * aparecia onde ela quisesse na tela do morador. */
+    public boolean podePublicarPosicao(Long coletaId, Long usuarioId) {
+        return coletaRepository.findById(coletaId)
+                .map(coleta -> coleta.getColetor() != null
+                        && coleta.getColetor().getId().equals(usuarioId))
+                .orElse(false);
+    }
+
+    /* Quem pode ACOMPANHAR: o morador que pediu, o coletor que vai buscar e a
+     * cooperativa dona. Mais ninguém precisa saber por onde anda o caminhão,
+     * nem o endereço de destino. */
+    public boolean podeAcompanhar(Long coletaId, Long usuarioId) {
+        return coletaRepository.findById(coletaId)
+                .map(coleta -> ehDonoDaColeta(coleta, usuarioId))
+                .orElse(false);
+    }
+
+    private boolean ehDonoDaColeta(Coleta coleta, Long usuarioId) {
+        if (coleta.getMorador() != null && coleta.getMorador().getId().equals(usuarioId)) return true;
+        if (coleta.getColetor() != null && coleta.getColetor().getId().equals(usuarioId)) return true;
+
+        return coleta.getCooperativa() != null && coleta.getCooperativa().getId().equals(usuarioId);
+    }
+
     private Coleta buscar(Long coletaId) {
         return coletaRepository.findById(coletaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Erro: Coleta não encontrada!"));
