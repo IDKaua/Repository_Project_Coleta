@@ -1,8 +1,8 @@
 package com.coleta.backend.service;
 
-import com.coleta.backend.exception.CredenciaisInvalidasException;
-import com.coleta.backend.exception.RecursoNaoEncontradoException;
-import com.coleta.backend.exception.RegraDeNegocioException;
+import com.coleta.backend.exception.InvalidCredentialsException;
+import com.coleta.backend.exception.ResourceNotFoundException;
+import com.coleta.backend.exception.BusinessRuleException;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Cooperativa;
 import com.coleta.backend.model.Usuario;
@@ -47,12 +47,12 @@ public class UsuarioService {
 
     public Usuario autenticar(String documento, String senha) {
         Usuario usuario = usuarioRepository.findByDocumento(documento)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado!"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado!"));
 
         // O matches refaz o hash do que a pessoa digitou e compara com o do banco.
         // Não dá para fazer o caminho contrário e descobrir a senha a partir do hash.
         if (!passwordEncoder.matches(senha, usuario.getSenha())) {
-            throw new CredenciaisInvalidasException("Senha incorreta!");
+            throw new InvalidCredentialsException("Senha incorreta!");
         }
 
         return usuario;
@@ -62,7 +62,7 @@ public class UsuarioService {
     // junto com a autenticação de verdade das rotas.
     public Coletor autenticarColetor(String documento) {
         return coletorRepository.findByDocumento(documento)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Coletor não encontrado com este CPF!"));
+                .orElseThrow(() -> new ResourceNotFoundException("Coletor não encontrado com este CPF!"));
     }
 
     public Coletor cadastrarFuncionario(Long idCoo, Coletor novoColetor) {
@@ -71,7 +71,7 @@ public class UsuarioService {
         // Esta rota responde 400 quando a cooperativa não existe, enquanto a
         // /api/cooperativas responde 404 no mesmo caso. Mantive como estava.
         Cooperativa cooperativa = cooperativaRepository.findById(idCoo)
-                .orElseThrow(() -> new RegraDeNegocioException("Erro: Cooperativa não encontrada!"));
+                .orElseThrow(() -> new BusinessRuleException("Erro: Cooperativa não encontrada!"));
 
         novoColetor.setCooperativa(cooperativa);
         novoColetor.setTipoUsuario("COLETOR");
@@ -106,7 +106,7 @@ public class UsuarioService {
     // Sem senha não há hash: recusa aqui, em vez de estourar dentro do encode
     private void exigirSenha(String senha, String mensagem) {
         if (senha == null || senha.isBlank()) {
-            throw new RegraDeNegocioException(mensagem);
+            throw new BusinessRuleException(mensagem);
         }
     }
 }

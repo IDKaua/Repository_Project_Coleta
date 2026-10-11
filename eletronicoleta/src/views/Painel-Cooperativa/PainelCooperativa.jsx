@@ -5,8 +5,10 @@ import { toast } from "react-toastify";
 import MenuLateral from "../../components/MenuLateral/MenuLateral";
 import MapaOperacional from "../Mapa-cooperativa/MapaCooperativa";
 import FilaColetas from "./Filacoleta";
+import { ColetasRecusadas, MuralDeColetas } from "./MuralColetas";
 import { ListaColetores, ListaConteineres } from "./ListasTabelas";
 import { requisitar, rotas } from "../../services/api";
+import { lerUsuarioLogado } from "../../services/autenticacao";
 
 /** Seções do painel, exibidas no menu lateral. */
 const ITENS_DO_MENU = [
@@ -59,18 +61,79 @@ const PainelCooperativa = () => {
   const refDosColetores = useRef(null);
 
   const [coletas, setColetas] = useState([]);
+  const [disponiveis, setDisponiveis] = useState([]);
+  const [recusadas, setRecusadas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [coletaParaAtribuir, setColetaParaAtribuir] = useState(null);
 
-  /** Busca a fila de coletas na API. */
+  const idDaCooperativa = lerUsuarioLogado()?.id;
+
+  /**
+   * Busca as três listas do painel.
+   *
+   * A fila deixou de ser "todas as coletas do sistema": agora cada cooperativa
+   * vê só o que é dela, mais o mural de coletas que ninguém aceitou ainda.
+   */
   const buscarColetas = async () => {
+    if (!idDaCooperativa) {
+      setCarregando(false);
+      return;
+    }
+
     try {
-      const dados = await requisitar(rotas.listarColetas());
-      if (Array.isArray(dados)) setColetas(dados.map(formatarColeta));
+      const [minhas, abertas, jaRecusadas] = await Promise.all([
+        requisitar(rotas.coletasDaCooperativa(idDaCooperativa)),
+        requisitar(rotas.coletasDisponiveis(idDaCooperativa)),
+        requisitar(rotas.coletasRecusadas(idDaCooperativa)),
+      ]);
+
+      if (Array.isArray(minhas)) setColetas(minhas.map(formatarColeta));
+      if (Array.isArray(abertas)) setDisponiveis(abertas.map(formatarColeta));
+      if (Array.isArray(jaRecusadas)) setRecusadas(jaRecusadas.map(formatarColeta));
     } catch (erro) {
       console.error("Erro ao buscar as coletas:", erro);
     } finally {
       setCarregando(false);
+    }
+  };
+
+  /**
+   * Assume a coleta para esta cooperativa.
+   *
+   * Duas cooperativas podem clicar ao mesmo tempo, e só uma leva. Quem chegar
+   * atrasada recebe do back-end o motivo, em vez de achar que conseguiu.
+   */
+  const handleAceitarColeta = async (idColeta) => {
+    try {
+      await requisitar(rotas.aceitarColeta(idColeta, idDaCooperativa), { metodo: "PUT" });
+      toast.success("Coleta aceita! Agora é só atribuir um coletor.");
+    } catch (erro) {
+      toast.error(erro.message || "Não foi possível aceitar a coleta.");
+    } finally {
+      // Recarrega de qualquer jeito: se outra cooperativa pegou, some da tela
+      buscarColetas();
+    }
+  };
+
+  /** Tira a coleta do mural desta cooperativa. As outras continuam vendo. */
+  const handleRecusarColeta = async (idColeta) => {
+    try {
+      await requisitar(rotas.recusarColeta(idColeta, idDaCooperativa), { metodo: "PUT" });
+    } catch (erro) {
+      toast.error(erro.message || "Não foi possível recusar a coleta.");
+    } finally {
+      buscarColetas();
+    }
+  };
+
+  /** Desfaz a recusa: a coleta volta para o mural desta cooperativa. */
+  const handleDevolverAoMural = async (idColeta) => {
+    try {
+      await requisitar(rotas.recusarColeta(idColeta, idDaCooperativa), { metodo: "DELETE" });
+    } catch (erro) {
+      toast.error(erro.message || "Não foi possível devolver a coleta.");
+    } finally {
+      buscarColetas();
     }
   };
 
@@ -79,9 +142,12 @@ const PainelCooperativa = () => {
   useEffect(() => {
     buscarColetas();
 
+    /* É este intervalo que faz a coleta sumir do mural quando outra
+       cooperativa aceita: em até 10 segundos a lista é refeita pelo servidor. */
     const intervalo = setInterval(buscarColetas, INTERVALO_DE_ATUALIZACAO_MS);
     return () => clearInterval(intervalo);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idDaCooperativa]);
 
   /**
    * Designa um coletor para a coleta escolhida e rola de volta até a fila,
@@ -98,7 +164,7 @@ const PainelCooperativa = () => {
 
     if (coletor?.id) {
       try {
-        await requisitar(rotas.atribuirColetor(idColeta, coletor.id), {
+        await requisitar(rotas.atribuirColetor(idColeta, coletor.id, idDaCooperativa), {
           metodo: "PUT",
         });
 
@@ -117,7 +183,7 @@ const PainelCooperativa = () => {
   /** Marca a coleta como concluída. */
   const handleFinalizarColeta = async (id) => {
     try {
-      await requisitar(rotas.finalizarColeta(id), { metodo: "PUT" });
+      await requisitar(rotas.finalizarColeta(id, idDaCooperativa), { metodo: "PUT" });
       toast.success(`Coleta #${id} finalizada com sucesso!`);
       buscarColetas();
     } catch (erro) {
@@ -129,7 +195,7 @@ const PainelCooperativa = () => {
   /** Exclui a coleta e a remove da tabela sem esperar a próxima atualização. */
   const handleExcluirColeta = async (id) => {
     try {
-      const mensagem = await requisitar(rotas.excluirColeta(id), {
+      const mensagem = await requisitar(rotas.excluirColeta(id, idDaCooperativa), {
         metodo: "DELETE",
       });
 
@@ -186,13 +252,27 @@ const PainelCooperativa = () => {
                 {carregando ? (
                   <p>Carregando coletas...</p>
                 ) : (
-                  <FilaColetas
-                    ref={refDaFila}
-                    coletas={coletas}
-                    onFinalizar={handleFinalizarColeta}
-                    onExcluir={handleExcluirColeta}
-                    onSelectColeta={iniciarAtribuicao}
-                  />
+                  <>
+                    {/* O mural vem primeiro: é o que exige decisão agora. */}
+                    <MuralDeColetas
+                      coletas={disponiveis}
+                      onAceitar={handleAceitarColeta}
+                      onRecusar={handleRecusarColeta}
+                    />
+
+                    <ColetasRecusadas
+                      coletas={recusadas}
+                      onDevolver={handleDevolverAoMural}
+                    />
+
+                    <FilaColetas
+                      ref={refDaFila}
+                      coletas={coletas}
+                      onFinalizar={handleFinalizarColeta}
+                      onExcluir={handleExcluirColeta}
+                      onSelectColeta={iniciarAtribuicao}
+                    />
+                  </>
                 )}
 
                 <ListaColetores

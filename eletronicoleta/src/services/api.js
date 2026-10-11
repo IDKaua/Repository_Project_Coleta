@@ -57,12 +57,27 @@ export const rotas = {
   // ----- Coletas -----
   listarColetas: () => `${API_URL}/api/coletas/all`,
   solicitarColeta: (usuarioId) => `${API_URL}/api/coletas/solicitar/${usuarioId}`,
-  atribuirColetor: (coletaId, coletorId) =>
-    `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,
-  finalizarColeta: (coletaId) => `${API_URL}/api/coletas/finalizar/${coletaId}`,
-  excluirColeta: (coletaId) => `${API_URL}/api/coletas/excluir/${coletaId}`,
+  atribuirColetor: (coletaId, coletorId, cooperativaId) =>
+    `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}/${cooperativaId}`,
+  // usuarioId identifica quem finaliza: cooperativa, coletor ou morador
+  finalizarColeta: (coletaId, usuarioId) =>
+    `${API_URL}/api/coletas/finalizar/${coletaId}/${usuarioId}`,
+  excluirColeta: (coletaId, cooperativaId) =>
+    `${API_URL}/api/coletas/excluir/${coletaId}/${cooperativaId}`,
   coletasAtivasDoColetor: (coletorId) =>
     `${API_URL}/api/coletas/coletor/${coletorId}/ativos`,
+
+  // ----- Mural de coletas (a cooperativa aceita ou recusa) -----
+  coletasDisponiveis: (cooperativaId) =>
+    `${API_URL}/api/coletas/disponiveis/${cooperativaId}`,
+  coletasDaCooperativa: (cooperativaId) =>
+    `${API_URL}/api/coletas/cooperativa/${cooperativaId}`,
+  coletasRecusadas: (cooperativaId) =>
+    `${API_URL}/api/coletas/recusadas/${cooperativaId}`,
+  aceitarColeta: (coletaId, cooperativaId) =>
+    `${API_URL}/api/coletas/aceitar/${coletaId}/${cooperativaId}`,
+  recusarColeta: (coletaId, cooperativaId) =>
+    `${API_URL}/api/coletas/recusar/${coletaId}/${cooperativaId}`,
 
   // ----- Cooperativas -----
   coletoresDaCooperativa: (cooperativaId) =>

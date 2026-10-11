@@ -1,7 +1,7 @@
 package com.coleta.backend.service;
 
-import com.coleta.backend.exception.RecursoNaoEncontradoException;
-import com.coleta.backend.exception.RegraDeNegocioException;
+import com.coleta.backend.exception.ResourceNotFoundException;
+import com.coleta.backend.exception.BusinessRuleException;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Cooperativa;
 import com.coleta.backend.model.Usuario;
@@ -41,7 +41,7 @@ public class CooperativaService {
     @Transactional
     public Coletor cadastrarColetor(Long idCoop, Coletor novoColetor) {
         if (novoColetor.getSenha() == null || novoColetor.getSenha().isBlank()) {
-            throw new RegraDeNegocioException("Erro: a senha do coletor é obrigatória.");
+            throw new BusinessRuleException("Erro: a senha do coletor é obrigatória.");
         }
 
         Cooperativa cooperativa = buscarOuCriarEntradaDeCooperativa(idCoop);
@@ -54,7 +54,7 @@ public class CooperativaService {
             return coletorRepository.save(novoColetor);
         } catch (Exception e) {
             // O CPF é único no banco, então cadastrar um repetido cai aqui
-            throw new RegraDeNegocioException("Erro ao salvar coletor: " + e.getMessage());
+            throw new BusinessRuleException("Erro ao salvar coletor: " + e.getMessage());
         }
     }
 
@@ -85,7 +85,7 @@ public class CooperativaService {
             }
         }
 
-        return coopOpt.orElseThrow(() -> new RecursoNaoEncontradoException(
+        return coopOpt.orElseThrow(() -> new ResourceNotFoundException(
                 "Erro: Cooperativa com ID " + idCoop + " não encontrada no sistema."));
     }
 }

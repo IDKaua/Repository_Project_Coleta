@@ -1,8 +1,12 @@
 package com.coleta.backend.repository;
 
 import com.coleta.backend.model.Coleta;
+import com.coleta.backend.model.Cooperativa;
 import com.coleta.backend.model.Usuario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -18,4 +22,42 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
 
     // Busca todas as coletas de um coletor
     List<Coleta> findByColetorId(Long coletorId);
+
+    // As coletas que já são desta cooperativa
+    List<Coleta> findByCooperativaId(Long cooperativaId);
+
+    // O mural: coletas que ninguém aceitou ainda e que ESTA cooperativa não recusou
+    @Query("""
+            SELECT c FROM Coleta c
+            WHERE c.cooperativa IS NULL
+              AND c.id NOT IN (
+                  SELECT r.coleta.id FROM ColetaRecusada r WHERE r.cooperativa.id = :cooperativaId
+              )
+            """)
+    List<Coleta> buscarDisponiveisPara(@Param("cooperativaId") Long cooperativaId);
+
+    // As que esta cooperativa recusou e continuam sem dono, para poder voltar atrás
+    @Query("""
+            SELECT c FROM Coleta c
+            WHERE c.cooperativa IS NULL
+              AND c.id IN (
+                  SELECT r.coleta.id FROM ColetaRecusada r WHERE r.cooperativa.id = :cooperativaId
+              )
+            """)
+    List<Coleta> buscarRecusadasPor(@Param("cooperativaId") Long cooperativaId);
+
+    /* O coração do "quem aceitar primeiro leva".
+     *
+     * Duas cooperativas podem clicar em Aceitar no mesmo instante. Se a gente
+     * lesse a coleta, checasse se está livre e depois gravasse, as duas
+     * passariam na checagem e a última gravação venceria em silêncio — duas
+     * cooperativas mandando coletor para o mesmo endereço.
+     *
+     * Aqui a checagem e a gravação são um único UPDATE: o "AND c.cooperativa IS
+     * NULL" é avaliado pelo banco na hora de gravar. Exatamente uma consegue, e
+     * o retorno diz quem foi: 1 para quem ganhou, 0 para quem chegou atrasada.
+     */
+    @Modifying
+    @Query("UPDATE Coleta c SET c.cooperativa = :cooperativa WHERE c.id = :coletaId AND c.cooperativa IS NULL")
+    int aceitarSeAindaEstiverLivre(@Param("coletaId") Long coletaId, @Param("cooperativa") Cooperativa cooperativa);
 }

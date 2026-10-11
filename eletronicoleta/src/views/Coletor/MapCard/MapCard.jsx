@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import SockJS from "sockjs-client";
 import { Stomp } from "@stomp/stompjs";
 import { rotas, WS_URL } from "../../../services/api";
+import { lerUsuarioLogado } from "../../../services/autenticacao";
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -305,7 +306,8 @@ const MapCard = ({ coleta, coletaId, onChegou, onFinalizada, coletado }) => {
     if (!window.confirm("Confirmar que o material foi coletado com sucesso?")) return;
 
     try {
-      const response = await fetch(rotas.finalizarColeta(coletaId), {
+      // O back-end confere se quem finaliza é mesmo o coletor desta coleta
+      const response = await fetch(rotas.finalizarColeta(coletaId, lerUsuarioLogado()?.id), {
         method: "PUT"
       });
 

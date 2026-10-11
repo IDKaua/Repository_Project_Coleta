@@ -100,7 +100,7 @@ const Rastreio = () => {
     if (!coletaAtiva) return;
 
     try {
-      await requisitar(rotas.finalizarColeta(coletaAtiva.id), { metodo: "PUT" });
+      await requisitar(rotas.finalizarColeta(coletaAtiva.id, idDoUsuario), { metodo: "PUT" });
 
       toast.success("✨ Coleta finalizada com sucesso!");
 

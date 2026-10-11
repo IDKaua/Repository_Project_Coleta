@@ -32,6 +32,12 @@ public class Coleta {
     @JoinColumn(name = "coletor_id")
     private Coletor coletor;
 
+    // A cooperativa que aceitou esta coleta. Fica NULA enquanto ela está no mural,
+    // disponível para qualquer cooperativa aceitar. A primeira que aceitar vira dona.
+    @ManyToOne
+    @JoinColumn(name = "cooperativa_id")
+    private Cooperativa cooperativa;
+
     // Getters e Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -50,6 +56,8 @@ public class Coleta {
     
     public Coletor getColetor() { return coletor; }
     public void setColetor(Coletor coletor) { this.coletor = coletor; }
+    public Cooperativa getCooperativa() { return cooperativa; }
+    public void setCooperativa(Cooperativa cooperativa) { this.cooperativa = cooperativa; }
     
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
