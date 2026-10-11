@@ -86,6 +86,32 @@ export function encerrarSessao() {
  * Dispara um dos eventos de sincronização da interface.
  * @param {string} evento Um dos valores de EVENTOS.
  */
+/**
+ * Chamada quando a API responde 401: o token do cookie venceu, foi apagado ou
+ * nunca existiu.
+ *
+ * Limpa a sessão local e manda para o login. O `localStorage` guarda só nome e
+ * tipo, para a interface saber o que mostrar — quem autoriza de verdade é o
+ * cookie, que o JavaScript não consegue ler. Quando um vence sem o outro, as
+ * duas visões divergem e a tela fica dizendo "Olá, fulano" sem conseguir
+ * carregar nada.
+ *
+ * O guarda evita uma enxurrada de redirecionamentos quando várias requisições
+ * falham juntas, que é o normal numa tela que carrega várias listas.
+ */
+let redirecionando = false;
+
+export function sessaoExpirada() {
+  if (redirecionando) return;
+  redirecionando = true;
+
+  encerrarSessao();
+
+  if (!window.location.pathname.startsWith("/login")) {
+    window.location.href = "/login";
+  }
+}
+
 export function notificar(evento) {
   window.dispatchEvent(new Event(evento));
 }

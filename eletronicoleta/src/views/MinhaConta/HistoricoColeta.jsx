@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import pontosService from "../../services/pontosService";
 import { lerUsuarioLogado } from "../../services/autenticacao";
-import { rotas } from "../../services/api";
+import { requisitar, rotas } from "../../services/api";
 import { CARTAO, TITULO_SECAO } from "./estilos";
 
 /**
@@ -64,10 +64,8 @@ const HistoricoColetas = () => {
 
     const buscarHistorico = async () => {
       try {
-        const resposta = await fetch(rotas.listarColetas());
-        if (!resposta.ok) return;
-
-        const coletas = await resposta.json();
+        const coletas = await requisitar(rotas.listarColetas());
+        if (!Array.isArray(coletas)) return;
 
         /* A API devolve as coletas de todo mundo — não existe rota por
            morador —, então a filtragem acontece aqui. */

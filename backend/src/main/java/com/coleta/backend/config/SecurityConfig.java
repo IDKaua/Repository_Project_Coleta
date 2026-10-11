@@ -2,6 +2,7 @@ package com.coleta.backend.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -16,6 +17,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.io.IOException;
 import java.util.List;
 
 // Configuração de segurança do sistema.
@@ -61,13 +63,56 @@ public class SecurityConfig {
 
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
+            /* Sem isto o Spring devolve 403 tanto para quem não entrou quanto
+               para quem entrou e não tem perfil — e o front não consegue
+               distinguir "faça login" de "você não pode". Em texto puro, que é
+               como o requisitar() do React lê a mensagem. */
+            .exceptionHandling(erros -> erros
+                .authenticationEntryPoint((requisicao, resposta, falha) ->
+                        responder(resposta, 401, "Você precisa entrar para acessar isto."))
+                .accessDeniedHandler((requisicao, resposta, falha) ->
+                        responder(resposta, 403, "Seu perfil não tem acesso a isto.")))
+
             .authorizeHttpRequests(rotas -> rotas
                 // O preflight do CORS nunca leva credencial
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Fase 2: ainda liberado. O filtro já identifica quem tem token,
-                // mas nenhuma rota exige login. O fechamento é a fase 3.
-                .anyRequest().permitAll()
+                /* Públicas: é por aqui que se entra. Exigir login nelas
+                   deixaria ninguém conseguir logar. */
+                .requestMatchers(HttpMethod.POST,
+                        "/api/usuarios/cadastrar",
+                        "/api/usuarios/login",
+                        "/api/usuarios/login-coletor",
+                        "/api/usuarios/logout").permitAll()
+
+                // Responde 401 por conta própria quando não há ninguém logado
+                .requestMatchers(HttpMethod.GET, "/api/usuarios/eu").permitAll()
+
+                // O rastreio em tempo real ainda não autentica — é a fase 6
+                .requestMatchers("/ws/**").permitAll()
+
+                // Só a cooperativa mexe no mural e na própria equipe
+                .requestMatchers("/api/cooperativas/**").hasRole("COOPERATIVA")
+                .requestMatchers("/api/usuarios/cooperativa/**").hasRole("COOPERATIVA")
+                .requestMatchers(
+                        "/api/coletas/disponiveis/**",
+                        "/api/coletas/recusadas/**",
+                        "/api/coletas/cooperativa/**",
+                        "/api/coletas/aceitar/**",
+                        "/api/coletas/recusar/**",
+                        "/api/coletas/atribuir/**",
+                        "/api/coletas/excluir/**").hasRole("COOPERATIVA")
+
+                // Só o morador pede coleta
+                .requestMatchers(HttpMethod.POST, "/api/coletas/solicitar/**").hasRole("MORADOR")
+
+                // A fila do coletor em campo
+                .requestMatchers(HttpMethod.GET, "/api/coletas/coletor/**").hasRole("COLETOR")
+
+                /* O resto exige login, sem exigir perfil. Finalizar coleta cai
+                   aqui de propósito: cooperativa, coletor e morador podem, e
+                   quem confere se é a coleta certa é o ColetaService. */
+                .anyRequest().authenticated()
             )
 
             /* O filtro roda antes do de usuário e senha, que esta API não usa.
@@ -75,6 +120,12 @@ public class SecurityConfig {
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private static void responder(HttpServletResponse resposta, int status, String mensagem) throws IOException {
+        resposta.setStatus(status);
+        resposta.setContentType("text/plain;charset=UTF-8");
+        resposta.getWriter().write(mensagem);
     }
 
     /* As origens ficam aqui, centralizadas. Antes cada Controller declarava a

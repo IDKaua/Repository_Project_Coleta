@@ -14,6 +14,8 @@
    Nenhuma linha de código precisa mudar.
    ========================================================================== */
 
+import { sessaoExpirada } from "./autenticacao";
+
 /**
  * Endereço base do back-end.
  *
@@ -120,6 +122,13 @@ export async function requisitar(url, { metodo = "GET", corpo } = {}) {
     dados = textoResposta ? JSON.parse(textoResposta) : null;
   } catch {
     // Não era JSON — mantemos o texto puro, que é uma resposta válida da API.
+  }
+
+  /* 401 é sessão vencida, não erro da tela: manda para o login em vez de
+     deixar a pessoa olhando uma página que não carrega. */
+  if (resposta.status === 401) {
+    sessaoExpirada();
+    throw new Error("Sua sessão expirou. Entre novamente.");
   }
 
   if (!resposta.ok) {

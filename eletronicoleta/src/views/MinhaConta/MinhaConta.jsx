@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import pontosService from "../../services/pontosService";
 import { lerUsuarioLogado } from "../../services/autenticacao";
-import { rotas } from "../../services/api";
+import { requisitar, rotas } from "../../services/api";
 import MenuLateral from "../../components/MenuLateral/MenuLateral";
 
 import MeuPerfil from "./MeuPerfil";
@@ -55,10 +55,8 @@ const MinhaConta = () => {
 
     const conferirColetasConcluidas = async () => {
       try {
-        const resposta = await fetch(rotas.listarColetas());
-        if (!resposta.ok) return;
-
-        const coletas = await resposta.json();
+        const coletas = await requisitar(rotas.listarColetas());
+        if (!Array.isArray(coletas)) return;
 
         const aPontuar = coletas.filter(
           (coleta) =>

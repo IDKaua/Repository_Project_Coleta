@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
-import { rotas } from "../../services/api";
+import { requisitar, rotas } from "../../services/api";
 import {
   EVENTOS,
   encerrarSessao,
@@ -85,10 +85,8 @@ const Header = () => {
     }
 
     try {
-      const resposta = await fetch(rotas.listarColetas());
-      if (!resposta.ok) return;
-
-      const coletas = await resposta.json();
+      const coletas = await requisitar(rotas.listarColetas());
+      if (!Array.isArray(coletas)) return;
 
       const coletaAtiva = coletas.find(
         (coleta) => coleta.morador?.id === usuario.id && coleta.status !== "COLETADO"
