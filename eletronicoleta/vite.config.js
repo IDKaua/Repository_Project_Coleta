@@ -8,11 +8,11 @@ const BACKEND = "http://localhost:8080";
 /**
  * Reescreve o cabeçalho `Origin` das requisições repassadas ao back-end.
  *
- * O back-end só aceita requisições vindas de `http://localhost:5173`
- * (ColetaController, RastreioController e WebSocketConfig têm esse endereço
- * escrito no código). Quando alguém acessa o sistema por outro endereço — o
- * link de um túnel, ou o IP da máquina na rede local —, o navegador envia a
- * origem real e o back-end recusa tudo com erro de CORS.
+ * O back-end só aceita as origens listadas em `app.cors.origens`, no
+ * application.properties — por padrão, só `http://localhost:5173` (vale para
+ * a API e para o WebSocket). Quando alguém acessa o sistema por outro
+ * endereço — o link de um túnel, ou o IP da máquina na rede local —, o
+ * navegador envia a origem real e o back-end recusaria tudo com erro de CORS.
  *
  * Como o repasse acontece aqui no servidor de desenvolvimento, e não no
  * navegador, dá para apresentar a origem que o back-end espera. Assim o

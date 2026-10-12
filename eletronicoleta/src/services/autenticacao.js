@@ -11,8 +11,9 @@
 
    ATENÇÃO — limite de segurança: isto identifica o usuário para a INTERFACE,
    não o autentica. Qualquer pessoa pode editar o localStorage pelo DevTools e
-   se declarar COOPERATIVA. A checagem que vale é a do back-end, que ainda
-   precisa ser implementada (hoje as rotas da API são abertas).
+   se declarar COOPERATIVA, mas só muda o que a tela mostra: quem autoriza é o
+   back-end, pelo token no cookie httpOnly, e ele recusa o que o perfil
+   verdadeiro não pode fazer.
    ========================================================================== */
 
 /** Chave usada no localStorage para guardar os dados do usuário logado. */

@@ -1,5 +1,6 @@
 package com.coleta.backend.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import jakarta.servlet.http.HttpServletResponse;
@@ -12,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import com.coleta.backend.security.JwtAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -27,17 +29,24 @@ import java.util.List;
 // embute um sal aleatório, então duas pessoas com a mesma senha geram valores
 // diferentes no banco.
 //
-// ATENÇÃO — esta é a FASE 1 da autenticação. O filtro JWT já existe, mas as
-// rotas ainda estão liberadas de propósito: trancar tudo de uma vez derrubaria
-// o sistema inteiro. O fechamento vem por grupo, nas fases seguintes.
+// Quem entrou carrega um token JWT num cookie httpOnly. O filtro JWT lê esse
+// cookie e diz quem é a pessoa; as regras de authorizeHttpRequests, abaixo,
+// decidem o que cada perfil pode acessar. Fora login, cadastro e logout, toda
+// rota exige estar logado.
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    // Lista do application.properties (app.cors.origens). O WebSocketConfig
+    // usa a mesma, para as duas portas de entrada não divergirem.
+    private final List<String> origensPermitidas;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          @Value("${app.cors.origens}") List<String> origensPermitidas) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.origensPermitidas = origensPermitidas;
     }
 
     @Bean
@@ -55,13 +64,31 @@ public class SecurityConfig {
             // Sem sessão no servidor. Cada requisição se identifica sozinha.
             .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-            /* CSRF desligado ENQUANTO o token não está em cookie. Quando o
-               cookie httpOnly entrar (fase 2), isto volta: com credencial em
-               cookie, o navegador a envia sozinho e um site malicioso
-               conseguiria disparar ações em nome do usuário. */
+            /* CSRF desligado, mesmo com a credencial em cookie. O risco do CSRF
+               é um site malicioso disparar uma ação em nome de quem está logado,
+               porque o navegador manda o cookie sozinho. Aqui isso não acontece:
+                - o cookie é SameSite=Lax (CookieDeSessao), e o navegador não o
+                  envia em POST, PUT ou DELETE que partam de outro site;
+                - os GET da API só leem, e ler pela página de outro site
+                  esbarra no CORS abaixo.
+               Se um dia o cookie virar SameSite=None, ou surgir um GET que
+               altera dados, o CSRF tem de voltar. */
             .csrf(csrf -> csrf.disable())
 
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+            /* O Spring Security já manda, por padrão, X-Content-Type-Options,
+               X-Frame-Options: DENY, Cache-Control: no-store e, em HTTPS, o
+               HSTS. Aqui entram os que faltam.
+
+               A CSP vale para as respostas DESTA API, que são JSON e texto:
+               nada nelas deve carregar recurso nem ser aberto dentro de outro
+               site. Ela NÃO protege as telas do React, que são entregues pelo
+               Vite (ou por quem hospedar o front). A CSP das telas vai no
+               servidor que entrega o index.html. */
+            .headers(cabecalhos -> cabecalhos
+                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
 
             /* Sem isto o Spring devolve 403 tanto para quem não entrou quanto
                para quem entrou e não tem perfil — e o front não consegue
@@ -93,7 +120,10 @@ public class SecurityConfig {
                    a sessão venceu e desloga a pessoa, escondendo o erro real. */
                 .requestMatchers("/error").permitAll()
 
-                // O rastreio em tempo real ainda não autentica — é a fase 6
+                /* O aperto de mão do rastreio fica aberto aqui porque quem o
+                   autentica é o WebSocketHandshakeHandler, pelo mesmo cookie, e
+                   quem decide o que cada um assina ou publica é o
+                   RastreioChannelInterceptor e o RastreioController. */
                 .requestMatchers("/ws/**").permitAll()
 
                 // Só a cooperativa mexe no mural e na própria equipe
@@ -133,12 +163,16 @@ public class SecurityConfig {
 
     /* As origens ficam aqui, centralizadas. Antes cada Controller declarava a
        sua com @CrossOrigin, e elas divergiam: alguns aceitavam "*" e outros só
-       o localhost:5173. */
+       o localhost:5173. Não use @CrossOrigin nos Controllers.
+
+       A lista é exata, sem curinga. Antes valia qualquer porta do localhost e
+       qualquer subdomínio do ngrok — e qualquer pessoa cria um túnel ngrok de
+       graça, então a API confiava, com cookie, em sites de estranhos. */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "https://*.ngrok-free.app", "https://*.ngrok.app"));
+        config.setAllowedOrigins(origensPermitidas);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
 
