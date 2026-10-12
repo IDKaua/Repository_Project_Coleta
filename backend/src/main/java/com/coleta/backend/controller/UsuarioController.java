@@ -1,6 +1,6 @@
 package com.coleta.backend.controller;
 
-import com.coleta.backend.model.Coletor;
+import com.coleta.backend.dto.CadastroRequest;
 import com.coleta.backend.security.CookieDeSessao;
 import com.coleta.backend.security.JwtService;
 import com.coleta.backend.security.UsuarioAutenticado;
@@ -28,8 +28,9 @@ public class UsuarioController {
     private JwtService jwtService;
 
     // Rota 1: O Cadastro Inteligente (Separa Morador e Cooperativa)
+    // Recebe o CadastroRequest, e não a entidade: um "id" no JSON não tem onde cair
     @PostMapping("/cadastrar")
-    public ResponseEntity<?> cadastrar(@RequestBody Usuario dados) {
+    public ResponseEntity<?> cadastrar(@RequestBody CadastroRequest dados) {
         return ResponseEntity.ok(usuarioService.cadastrar(dados));
     }
 

@@ -1,5 +1,6 @@
 package com.coleta.backend.service;
 
+import com.coleta.backend.dto.CadastroRequest;
 import com.coleta.backend.exception.InvalidCredentialsException;
 import com.coleta.backend.exception.ResourceNotFoundException;
 import com.coleta.backend.exception.BusinessRuleException;
@@ -30,19 +31,26 @@ public class UsuarioService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    public Usuario cadastrar(Usuario dados) {
-        exigirSenha(dados.getSenha(), "Erro: a senha é obrigatória.");
+    /* Monta a conta do zero, campo por campo, a partir do que a tela mandou.
+     * O id nunca vem de fora: o objeto nasce sem ele, e o save() só pode criar
+     * uma conta nova — nunca sobrescrever a de outra pessoa. */
+    public Usuario cadastrar(CadastroRequest dados) {
+        exigirSenha(dados.senha(), "Erro: a senha é obrigatória.");
 
         // O Java verifica a palavra exata que o React enviou
-        if ("COOPERATIVA".equals(dados.getTipoUsuario())) {
-            return cadastrarCooperativa(dados);
+        if ("COOPERATIVA".equals(dados.tipoUsuario())) {
+            Cooperativa coop = new Cooperativa();
+            preencher(coop, dados, "COOPERATIVA");
+
+            // Salva usando o CooperativaRepository, para cair na tabela cooperativa
+            return cooperativaRepository.save(coop);
         }
 
         // Se não for cooperativa, força o tipo MORADOR e salva na tabela comum
-        dados.setTipoUsuario("MORADOR");
-        dados.setSenha(passwordEncoder.encode(dados.getSenha()));
+        Usuario morador = new Usuario();
+        preencher(morador, dados, "MORADOR");
 
-        return usuarioRepository.save(dados);
+        return usuarioRepository.save(morador);
     }
 
     public Usuario autenticar(String documento, String senha) {
@@ -58,27 +66,25 @@ public class UsuarioService {
         return usuario;
     }
 
-    // Instancia a classe filha para forçar a criação na tabela cooperativa
-    private Usuario cadastrarCooperativa(Usuario dados) {
-        Cooperativa coop = new Cooperativa();
+    /* Copia só os campos permitidos. O tipo vem decidido pelo Service, nunca
+     * direto do JSON: senão qualquer um se cadastraria como COLETOR. */
+    private void preencher(Usuario usuario, CadastroRequest dados, String tipo) {
+        usuario.setNome(dados.nome());
+        usuario.setEmail(dados.email());
+        usuario.setDocumento(dados.documento());
+        usuario.setTelefone(dados.telefone());
+        usuario.setSenha(passwordEncoder.encode(dados.senha()));
+        usuario.setTipoUsuario(tipo);
 
-        coop.setNome(dados.getNome());
-        coop.setEmail(dados.getEmail());
-        coop.setDocumento(dados.getDocumento());
-        coop.setSenha(passwordEncoder.encode(dados.getSenha()));
-        coop.setTelefone(dados.getTelefone());
-        coop.setTipoUsuario("COOPERATIVA");
-
-        // Copia os dados de endereço
-        coop.setCep(dados.getCep());
-        coop.setRua(dados.getRua());
-        coop.setNumero(dados.getNumero());
-        coop.setBairro(dados.getBairro());
-        coop.setCidade(dados.getCidade());
-        coop.setEstado(dados.getEstado());
-
-        // AQUI ESTÁ A MÁGICA: Salva usando o CooperativaRepository!
-        return cooperativaRepository.save(coop);
+        // Dados de endereço
+        usuario.setCep(dados.cep());
+        usuario.setRua(dados.rua());
+        usuario.setNumero(dados.numero());
+        usuario.setBairro(dados.bairro());
+        usuario.setCidade(dados.cidade());
+        usuario.setEstado(dados.estado());
+        usuario.setComplemento(dados.complemento());
+        usuario.setEndereco(dados.endereco());
     }
 
     // Sem senha não há hash: recusa aqui, em vez de estourar dentro do encode
