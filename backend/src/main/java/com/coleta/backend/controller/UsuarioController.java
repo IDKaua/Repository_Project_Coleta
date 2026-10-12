@@ -3,6 +3,7 @@ package com.coleta.backend.controller;
 import com.coleta.backend.dto.CadastroRequest;
 import com.coleta.backend.dto.UsuarioResponse;
 import com.coleta.backend.security.CookieDeSessao;
+import com.coleta.backend.security.EnderecoDoCliente;
 import com.coleta.backend.security.JwtService;
 import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.UsuarioService;
@@ -32,14 +33,16 @@ public class UsuarioController {
     // Rota 1: O Cadastro Inteligente (Separa Morador e Cooperativa)
     // Recebe o CadastroRequest, e não a entidade: um "id" no JSON não tem onde cair
     @PostMapping("/cadastrar")
-    public ResponseEntity<?> cadastrar(@Valid @RequestBody CadastroRequest dados) {
-        return ResponseEntity.ok(UsuarioResponse.de(usuarioService.cadastrar(dados)));
+    public ResponseEntity<?> cadastrar(@Valid @RequestBody CadastroRequest dados, HttpServletRequest requisicao) {
+        Usuario usuario = usuarioService.cadastrar(dados, EnderecoDoCliente.de(requisicao));
+        return ResponseEntity.ok(UsuarioResponse.de(usuario));
     }
 
     // Rota 2: A Mágica do Login
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> credenciais, HttpServletRequest requisicao) {
-        Usuario usuario = usuarioService.autenticar(credenciais.get("documento"), credenciais.get("senha"));
+        Usuario usuario = usuarioService.autenticar(
+                credenciais.get("documento"), credenciais.get("senha"), EnderecoDoCliente.de(requisicao));
 
         /* O token vai em cookie httpOnly, não no corpo da resposta: assim o
            JavaScript da página nunca encosta nele. O corpo continua trazendo o

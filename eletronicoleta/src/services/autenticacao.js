@@ -97,17 +97,22 @@ export function encerrarSessao() {
  * carregar nada.
  *
  * O guarda evita uma enxurrada de redirecionamentos quando várias requisições
- * falham juntas, que é o normal numa tela que carrega várias listas.
+ * falham juntas, que é o normal numa tela que carrega várias listas. Ele só é
+ * ligado quando o redirecionamento acontece de fato: aí a página recarrega e
+ * a variável nasce de novo desligada. Antes ele era ligado também já na tela de
+ * login, onde não há redirecionamento; como o login navega sem recarregar, a
+ * trava ficava presa, e o próximo vencimento de sessão de verdade deixava a
+ * pessoa numa tela que não carregava nada.
  */
 let redirecionando = false;
 
 export function sessaoExpirada() {
   if (redirecionando) return;
-  redirecionando = true;
 
   encerrarSessao();
 
   if (!window.location.pathname.startsWith("/login")) {
+    redirecionando = true;
     window.location.href = "/login";
   }
 }

@@ -98,11 +98,13 @@ export const rotas = {
  * @param {object} opcoes   Configurações extras do fetch.
  * @param {string} opcoes.metodo  Verbo HTTP: GET, POST, PUT ou DELETE.
  * @param {object} opcoes.corpo   Objeto que será enviado como JSON.
+ * @param {boolean} opcoes.autenticando  true só na chamada de login: nela, 401
+ *                          é senha errada, e não sessão vencida.
  * @returns {Promise<any>}  Corpo da resposta (objeto, ou texto se não for JSON).
  * @throws  {Error}         Se o servidor responder com status de erro. A
  *                          mensagem do erro é a que o back-end devolveu.
  */
-export async function requisitar(url, { metodo = "GET", corpo } = {}) {
+export async function requisitar(url, { metodo = "GET", corpo, autenticando = false } = {}) {
   const resposta = await fetch(url, {
     method: metodo,
     headers: corpo ? { "Content-Type": "application/json" } : undefined,
@@ -121,8 +123,12 @@ export async function requisitar(url, { metodo = "GET", corpo } = {}) {
   }
 
   /* 401 é sessão vencida, não erro da tela: manda para o login em vez de
-     deixar a pessoa olhando uma página que não carrega. */
-  if (resposta.status === 401) {
+     deixar a pessoa olhando uma página que não carrega.
+
+     Menos no próprio login, onde 401 é "CPF/CNPJ ou senha incorretos." e a
+     mensagem do back-end segue adiante como qualquer outro erro. Antes quem só
+     errava a senha lia "Sua sessão expirou". */
+  if (resposta.status === 401 && !autenticando) {
     sessaoExpirada();
     throw new Error("Sua sessão expirou. Entre novamente.");
   }

@@ -1,7 +1,8 @@
 package com.coleta.backend.exception;
 
-// Quando o usuário existe mas a senha não confere. O GlobalExceptionHandler transforma
-// em 401. É diferente de "não encontrado": o 404 fica para quem nem existe.
+// Login que não confere. O GlobalExceptionHandler transforma em 401. Vale tanto
+// para senha errada quanto para CPF/CNPJ que nem existe: respostas diferentes
+// contariam a qualquer um quais documentos têm conta.
 public class InvalidCredentialsException extends RuntimeException {
 
     public InvalidCredentialsException(String message) {

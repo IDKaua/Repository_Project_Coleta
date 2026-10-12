@@ -34,6 +34,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(exception.getMessage());
     }
 
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<String> handleTooManyAttempts(TooManyAttemptsException exception) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(exception.getMessage());
+    }
+
     /* Algum campo do DTO furou uma regra (@NotBlank, @Email, @Size...).
      * Devolve as mensagens das regras, uma por linha — por exemplo "E-mail
      * inválido." —, e não o relatório técnico do Spring. A ordem entre elas

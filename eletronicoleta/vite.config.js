@@ -51,6 +51,10 @@ export default defineConfig({
       "/api": {
         target: BACKEND,
         changeOrigin: true,
+        /* Anota o IP de quem chamou no cabeçalho X-Forwarded-For. Sem isto o
+           back-end vê toda requisição vindo daqui (127.0.0.1), e o limite de
+           tentativas por IP valeria para todo mundo junto. */
+        xfwd: true,
         configure: fingirOrigemLocal,
       },
       // O rastreio em tempo real usa WebSocket, daí o `ws: true`.

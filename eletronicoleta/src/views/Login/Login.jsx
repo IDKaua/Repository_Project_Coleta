@@ -85,6 +85,7 @@ const Login = () => {
       const usuario = await requisitar(rotas.login(), {
         metodo: "POST",
         corpo: { documento, senha },
+        autenticando: true,
       });
 
       // Guarda a sessão e avisa o cabeçalho, que passa a mostrar o nome.
@@ -97,7 +98,8 @@ const Login = () => {
 
       navigate(rotaDoPainel(usuario));
     } catch (falha) {
-      // A mensagem vem do próprio back-end ("Senha incorreta!", por exemplo).
+      // A mensagem vem do próprio back-end: "CPF/CNPJ ou senha incorretos." ou
+      // "Muitas tentativas. Tente novamente em 15 minutos.".
       // Se o servidor estiver desligado, o fetch falha antes e cai aqui também.
       console.error("Falha no login:", falha);
       setErro(falha.message || "CPF/CNPJ ou senha incorretos.");
