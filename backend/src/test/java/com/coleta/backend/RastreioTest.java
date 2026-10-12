@@ -15,7 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Quem pode publicar e quem pode acompanhar a posição do caminhão.
@@ -92,6 +95,30 @@ class RastreioTest {
 
         // O estranho veria por onde anda o caminhão e o endereço de destino
         assertFalse(coletaService.podeAcompanhar(coleta.getId(), estranho.getId()));
+    }
+
+    @Test
+    void posicaoGravadaSobreviveAoRecarregarDaTela() {
+        // Antes de o coletor sair, não há posição: a tela mostra o mapa sem caminhão
+        assertNull(coletaRepository.findById(coleta.getId()).orElseThrow().getRastreioLatitude());
+
+        coletaService.gravarPosicao(coleta.getId(), -9.6501, -35.7051);
+
+        /* Lê de volta do banco, não da instância em memória: é isso que a tela
+           faz quando o morador recarrega a página. */
+        Coleta recarregada = coletaRepository.findById(coleta.getId()).orElseThrow();
+        assertEquals(-9.6501, recarregada.getRastreioLatitude());
+        assertEquals(-35.7051, recarregada.getRastreioLongitude());
+        assertNotNull(recarregada.getRastreioAtualizadoEm());
+    }
+
+    @Test
+    void posicaoNovaSubstituiAAnterior() {
+        coletaService.gravarPosicao(coleta.getId(), -9.6501, -35.7051);
+        coletaService.gravarPosicao(coleta.getId(), -9.6600, -35.7200);
+
+        Coleta recarregada = coletaRepository.findById(coleta.getId()).orElseThrow();
+        assertEquals(-9.6600, recarregada.getRastreioLatitude());
     }
 
     @Test

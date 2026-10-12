@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /* Nenhuma rota aqui recebe o id de quem está agindo: ele vem do token, pelo
  * @AuthenticationPrincipal. Antes vinha na URL, e bastava trocar o número para
@@ -41,6 +42,31 @@ public class ColetaController {
     public ResponseEntity<?> solicitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
                                              @RequestBody Coleta coleta) {
         return ResponseEntity.ok(coletaService.solicitar(eu.id(), coleta));
+    }
+
+    /* A última posição conhecida do caminhão.
+     *
+     * A tela de rastreio chama ao abrir, para o caminhão já aparecer no lugar
+     * certo em vez de o mapa ficar vazio até a próxima mensagem do GPS. */
+    @GetMapping("/{coletaId}/posicao")
+    public ResponseEntity<?> posicaoAtual(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                          @PathVariable Long coletaId) {
+
+        if (!coletaService.podeAcompanhar(coletaId, eu.id())) {
+            return ResponseEntity.status(403).body("Esta coleta não é sua.");
+        }
+
+        Coleta coleta = coletaService.buscarParaAcompanhar(coletaId);
+
+        // Ainda não saiu: a tela entende o 204 como "sem posição por enquanto"
+        if (coleta.getRastreioLatitude() == null) {
+            return ResponseEntity.noContent().build();
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "lat", coleta.getRastreioLatitude(),
+                "lng", coleta.getRastreioLongitude(),
+                "atualizadoEm", String.valueOf(coleta.getRastreioAtualizadoEm())));
     }
 
     // ----- Mural: só cooperativa chega aqui, pelo SecurityConfig -----

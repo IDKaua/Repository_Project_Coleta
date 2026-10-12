@@ -59,6 +59,9 @@ export const rotas = {
      Nenhuma destas leva id de quem está agindo: o back-end tira do token.
      Antes bastava trocar o número na URL para agir por outra cooperativa. */
   minhasColetas: () => `${API_URL}/api/coletas/minhas`,
+  // Última posição gravada do caminhão, para a tela abrir já com ele no mapa
+  posicaoDaColeta: (coletaId) =>
+    `${API_URL}/api/coletas/${coletaId}/posicao`,
   solicitarColeta: () => `${API_URL}/api/coletas/solicitar`,
   atribuirColetor: (coletaId, coletorId) =>
     `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,

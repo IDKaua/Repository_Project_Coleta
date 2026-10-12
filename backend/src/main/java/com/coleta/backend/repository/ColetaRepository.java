@@ -49,6 +49,22 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
             """)
     List<Coleta> buscarRecusadasPor(@Param("cooperativaId") Long cooperativaId);
 
+    /* Grava a última posição do caminhão.
+     *
+     * UPDATE direto em vez de carregar a coleta, mexer e salvar: isto roda a
+     * cada atualização do GPS, então vale ser uma viagem só ao banco.
+     *
+     * clearAutomatically é obrigatório: o UPDATE passa por fora do JPA, que
+     * continuaria devolvendo a coleta com a posição ANTIGA guardada em memória.
+     * flushAutomatically garante que nada pendente se perca na frente dele. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Coleta c SET c.rastreioLatitude = :lat, c.rastreioLongitude = :lng, " +
+           "c.rastreioAtualizadoEm = :quando WHERE c.id = :coletaId")
+    void gravarPosicao(@Param("coletaId") Long coletaId,
+                       @Param("lat") Double latitude,
+                       @Param("lng") Double longitude,
+                       @Param("quando") java.time.Instant quando);
+
     /* O coração do "quem aceitar primeiro leva".
      *
      * Duas cooperativas podem clicar em Aceitar no mesmo instante. Se a gente

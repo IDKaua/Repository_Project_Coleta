@@ -35,9 +35,16 @@ public class RastreioController {
             return null;
         }
 
-        if (!coletaService.podePublicarPosicao(Long.valueOf(coletaId), principal.usuario().id())) {
+        Long id = Long.valueOf(coletaId);
+
+        if (!coletaService.podePublicarPosicao(id, principal.usuario().id())) {
             return null;
         }
+
+        /* Grava antes de repassar. Sem isto a posição só existia na mensagem
+           em trânsito: quem abrisse a tela depois via um mapa sem caminhão
+           até o GPS do coletor mandar a próxima. */
+        coletaService.gravarPosicao(id, coordenadas.getLat(), coordenadas.getLng());
 
         return coordenadas;
     }

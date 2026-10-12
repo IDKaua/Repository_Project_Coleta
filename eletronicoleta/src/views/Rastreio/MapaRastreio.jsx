@@ -5,7 +5,7 @@ import "leaflet/dist/leaflet.css";
 
 import SockJS from "sockjs-client";
 import { Stomp } from "@stomp/stompjs";
-import { WS_URL } from "../../services/api";
+import { requisitar, rotas, WS_URL } from "../../services/api";
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -174,6 +174,33 @@ const MapaRastreio = ({ coletaId, status, coletaCoords, onProgress, onChegou }) 
 
      Agora rota e tempo só existem depois da primeira posição real, calculados
      dentro de `atualizarTruck`. */
+
+  /* Ao abrir a tela, pega onde o caminhão parou da última vez.
+   *
+   * Antes o mapa ficava vazio até o GPS do coletor mandar a próxima posição,
+   * e como o envio depende do aparelho dele se mexer, isso podia demorar. Quem
+   * recarregava a página achava que o rastreio tinha quebrado. */
+  useEffect(() => {
+    if (isPendente || !coletaId) return;
+
+    let cancelado = false;
+
+    const buscarUltimaPosicao = async () => {
+      try {
+        const posicao = await requisitar(rotas.posicaoDaColeta(coletaId));
+
+        // 204 (ainda sem posição) chega aqui como null: o coletor não saiu
+        if (cancelado || !posicao?.lat) return;
+
+        setTruckPos([posicao.lat, posicao.lng]);
+      } catch (erro) {
+        console.error("Erro ao buscar a última posição:", erro);
+      }
+    };
+
+    buscarUltimaPosicao();
+    return () => { cancelado = true; };
+  }, [coletaId, isPendente]);
 
   useEffect(() => {
     if (isPendente || !coletaId) return;

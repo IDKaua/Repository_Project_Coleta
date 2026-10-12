@@ -38,6 +38,17 @@ public class Coleta {
     @JoinColumn(name = "cooperativa_id")
     private Cooperativa cooperativa;
 
+    /* Última posição conhecida do caminhão, gravada a cada atualização do GPS.
+     *
+     * É diferente de latitude/longitude acima, que são o DESTINO — o endereço
+     * do morador. Estas aqui são onde o coletor está agora.
+     *
+     * Antes a posição só existia na mensagem em trânsito: o morador recarregava
+     * a página e o caminhão sumia até o GPS do coletor mandar a próxima. */
+    private Double rastreioLatitude;
+    private Double rastreioLongitude;
+    private java.time.Instant rastreioAtualizadoEm;
+
     // Getters e Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -56,6 +67,12 @@ public class Coleta {
     
     public Coletor getColetor() { return coletor; }
     public void setColetor(Coletor coletor) { this.coletor = coletor; }
+    public Double getRastreioLatitude() { return rastreioLatitude; }
+    public void setRastreioLatitude(Double rastreioLatitude) { this.rastreioLatitude = rastreioLatitude; }
+    public Double getRastreioLongitude() { return rastreioLongitude; }
+    public void setRastreioLongitude(Double rastreioLongitude) { this.rastreioLongitude = rastreioLongitude; }
+    public java.time.Instant getRastreioAtualizadoEm() { return rastreioAtualizadoEm; }
+    public void setRastreioAtualizadoEm(java.time.Instant rastreioAtualizadoEm) { this.rastreioAtualizadoEm = rastreioAtualizadoEm; }
     public Cooperativa getCooperativa() { return cooperativa; }
     public void setCooperativa(Cooperativa cooperativa) { this.cooperativa = cooperativa; }
     

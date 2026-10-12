@@ -175,6 +175,19 @@ public class ColetaService {
         coletaRepository.deleteById(coletaId);
     }
 
+    /* Guarda onde o caminhão está agora, para quem abrir a tela depois já ver
+     * o caminhão no lugar certo em vez de um mapa vazio. */
+    @Transactional
+    public void gravarPosicao(Long coletaId, double latitude, double longitude) {
+        coletaRepository.gravarPosicao(coletaId, latitude, longitude, java.time.Instant.now());
+    }
+
+    /* A última posição conhecida, ou null se o coletor ainda não começou a
+     * rota. O Controller decide o que responder nesse caso. */
+    public Coleta buscarParaAcompanhar(Long coletaId) {
+        return buscar(coletaId);
+    }
+
     /* Quem pode PUBLICAR a posição de uma coleta: só o coletor designado.
      * Sem isto, qualquer pessoa conectada mandava coordenada e o caminhão
      * aparecia onde ela quisesse na tela do morador. */
