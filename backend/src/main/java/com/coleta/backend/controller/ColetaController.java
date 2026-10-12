@@ -5,6 +5,7 @@ import com.coleta.backend.dto.SolicitarColetaRequest;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.ColetaService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -47,7 +48,7 @@ public class ColetaController {
     // coletor e status no JSON não têm onde cair
     @PostMapping("/solicitar")
     public ResponseEntity<?> solicitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                             @RequestBody SolicitarColetaRequest dados) {
+                                             @Valid @RequestBody SolicitarColetaRequest dados) {
         return ResponseEntity.ok(ColetaResponse.de(coletaService.solicitar(eu.id(), dados)));
     }
 

@@ -2,8 +2,13 @@ package com.coleta.backend.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.stream.Collectors;
 
 // Transforma as exceções dos Services em resposta HTTP, assim nenhuma rota
 // precisa de try/catch para erro esperado.
@@ -27,5 +32,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<String> handleInvalidCredentials(InvalidCredentialsException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(exception.getMessage());
+    }
+
+    /* Algum campo do DTO furou uma regra (@NotBlank, @Email, @Size...).
+     * Devolve as mensagens das regras, uma por linha — por exemplo "E-mail
+     * inválido." —, e não o relatório técnico do Spring. A ordem entre elas
+     * não é garantida. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<String> handleValidation(MethodArgumentNotValidException exception) {
+        String mensagens = exception.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .distinct()
+                .collect(Collectors.joining("\n"));
+
+        return ResponseEntity.badRequest().body(mensagens);
+    }
+
+    // JSON quebrado, ou texto onde era número (latitude "abc", por exemplo)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<String> handleJsonInvalido(HttpMessageNotReadableException exception) {
+        return ResponseEntity.badRequest().body("Os dados enviados estão em formato inválido.");
     }
 }

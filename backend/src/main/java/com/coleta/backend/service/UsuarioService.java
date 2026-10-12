@@ -35,10 +35,18 @@ public class UsuarioService {
      * O id nunca vem de fora: o objeto nasce sem ele, e o save() só pode criar
      * uma conta nova — nunca sobrescrever a de outra pessoa. */
     public Usuario cadastrar(CadastroRequest dados) {
-        exigirSenha(dados.senha(), "Erro: a senha é obrigatória.");
-
         // O Java verifica a palavra exata que o React enviou
-        if ("COOPERATIVA".equals(dados.tipoUsuario())) {
+        boolean ehCooperativa = "COOPERATIVA".equals(dados.tipoUsuario());
+
+        exigirDocumentoValido(dados.documento(), ehCooperativa);
+
+        /* Antes o banco é que barrava o repetido, pela coluna única, e isso
+           virava um erro 500 genérico: a tela tinha que adivinhar o motivo. */
+        if (usuarioRepository.findByDocumento(dados.documento()).isPresent()) {
+            throw new BusinessRuleException("Este CPF/CNPJ já está cadastrado.");
+        }
+
+        if (ehCooperativa) {
             Cooperativa coop = new Cooperativa();
             preencher(coop, dados, "COOPERATIVA");
 
@@ -87,10 +95,19 @@ public class UsuarioService {
         usuario.setEndereco(dados.endereco());
     }
 
-    // Sem senha não há hash: recusa aqui, em vez de estourar dentro do encode
-    private void exigirSenha(String senha, String mensagem) {
-        if (senha == null || senha.isBlank()) {
-            throw new BusinessRuleException(mensagem);
+    /* Confere só o FORMATO, com ou sem máscara: 000.000.000-00 para morador,
+     * 00.000.000/0000-00 para cooperativa. Não faz a conta dos dígitos
+     * verificadores, então um número inventado no formato certo passa.
+     *
+     * Fica aqui, e não no CadastroRequest, porque qual dos dois vale depende do
+     * tipoUsuario — e uma anotação só enxerga o próprio campo. */
+    private void exigirDocumentoValido(String documento, boolean ehCooperativa) {
+        if (ehCooperativa && !documento.matches("\\d{2}\\.?\\d{3}\\.?\\d{3}/?\\d{4}-?\\d{2}")) {
+            throw new BusinessRuleException("CNPJ inválido. Use o formato 00.000.000/0000-00.");
+        }
+
+        if (!ehCooperativa && !documento.matches("\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}")) {
+            throw new BusinessRuleException("CPF inválido. Use o formato 000.000.000-00.");
         }
     }
 }

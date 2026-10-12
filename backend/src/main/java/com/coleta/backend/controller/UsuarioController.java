@@ -6,6 +6,7 @@ import com.coleta.backend.security.CookieDeSessao;
 import com.coleta.backend.security.JwtService;
 import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.UsuarioService;
+import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -31,7 +32,7 @@ public class UsuarioController {
     // Rota 1: O Cadastro Inteligente (Separa Morador e Cooperativa)
     // Recebe o CadastroRequest, e não a entidade: um "id" no JSON não tem onde cair
     @PostMapping("/cadastrar")
-    public ResponseEntity<?> cadastrar(@RequestBody CadastroRequest dados) {
+    public ResponseEntity<?> cadastrar(@Valid @RequestBody CadastroRequest dados) {
         return ResponseEntity.ok(UsuarioResponse.de(usuarioService.cadastrar(dados)));
     }
 

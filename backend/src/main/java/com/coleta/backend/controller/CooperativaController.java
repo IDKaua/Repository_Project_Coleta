@@ -1,10 +1,12 @@
 package com.coleta.backend.controller;
 
+import com.coleta.backend.dto.CadastrarColetorRequest;
 import com.coleta.backend.dto.ColetorResponse;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Usuario;
 import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.CooperativaService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,9 +37,9 @@ public class CooperativaController {
     // Passo 2: confirma e informa a placa do veículo, que é da cooperativa.
     @PostMapping("/cadastrar-coletor")
     public ResponseEntity<?> cadastrarColetor(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                              @RequestBody Map<String, String> dados) {
+                                              @Valid @RequestBody CadastrarColetorRequest dados) {
         Coletor salvo = cooperativaService.promoverAColetor(
-                eu.id(), dados.get("documento"), dados.get("placaVeiculo"));
+                eu.id(), dados.documento(), dados.placaVeiculo());
 
         return ResponseEntity.ok("Coletor " + salvo.getNome() + " cadastrado com sucesso!");
     }

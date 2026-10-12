@@ -204,14 +204,18 @@ const Cadastro = () => {
       alert("Cadastro concluído com sucesso! Bem-vindo(a) ao EcoTech.");
       navigate("/login");
     } catch (falha) {
-      /* O documento tem restrição de unicidade no banco. Quando já existe, o
-         Spring devolve erro 500 — por isso a mensagem específica abaixo. */
+      /* O back-end confere os dados e devolve o motivo em texto — "E-mail
+         inválido.", "Este CPF/CNPJ já está cadastrado." —, então a mensagem
+         dele é mostrada como veio. Antes o CPF repetido virava um erro 500
+         genérico, e esta tela adivinhava o motivo pelo número.
+
+         TypeError é o fetch sem resposta nenhuma: o servidor está desligado. */
       console.error("Erro ao cadastrar:", falha);
 
       alert(
-        falha.message?.includes("500")
-          ? "Ops! Este documento ou e-mail já está cadastrado no sistema."
-          : "Não foi possível concluir o cadastro. Verifique os dados e se o servidor está ligado."
+        falha instanceof TypeError
+          ? "Não foi possível falar com o servidor. Verifique se ele está ligado."
+          : falha.message
       );
     }
   };
