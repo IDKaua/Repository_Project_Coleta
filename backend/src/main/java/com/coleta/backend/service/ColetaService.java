@@ -1,5 +1,6 @@
 package com.coleta.backend.service;
 
+import com.coleta.backend.dto.SolicitarColetaRequest;
 import com.coleta.backend.exception.ResourceNotFoundException;
 import com.coleta.backend.exception.BusinessRuleException;
 import com.coleta.backend.model.Coleta;
@@ -38,7 +39,10 @@ public class ColetaService {
     @Autowired
     private ColetaRecusadaRepository coletaRecusadaRepository;
 
-    public Coleta solicitar(Long usuarioId, Coleta coleta) {
+    /* Monta a coleta do zero, campo por campo, a partir do que a tela mandou.
+     * O id nunca vem de fora, então o save() só pode criar uma coleta nova. E
+     * ela sempre nasce no mural: sem cooperativa, sem coletor, sem rastreio. */
+    public Coleta solicitar(Long usuarioId, SolicitarColetaRequest dados) {
         Usuario morador = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Erro: Morador não encontrado!"));
 
@@ -47,6 +51,15 @@ public class ColetaService {
             throw new BusinessRuleException(
                     "Erro: Você já possui uma coleta em andamento. Aguarde a finalização para solicitar outra.");
         }
+
+        Coleta coleta = new Coleta();
+        coleta.setNome(dados.nome());
+        coleta.setEndereco(dados.endereco());
+        coleta.setTelefone(dados.telefone());
+        coleta.setTipoResiduo(dados.tipoResiduo());
+        coleta.setDescricao(dados.descricao());
+        coleta.setLatitude(dados.latitude());
+        coleta.setLongitude(dados.longitude());
 
         coleta.setMorador(morador);
         coleta.setStatus("PENDENTE");

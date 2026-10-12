@@ -1,5 +1,6 @@
 package com.coleta.backend.controller;
 
+import com.coleta.backend.dto.SolicitarColetaRequest;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.security.UsuarioAutenticado;
 import com.coleta.backend.service.ColetaService;
@@ -38,10 +39,12 @@ public class ColetaController {
         return coletaService.listarDoMorador(eu.id());
     }
 
+    // Recebe o SolicitarColetaRequest, e não a entidade: id, cooperativa,
+    // coletor e status no JSON não têm onde cair
     @PostMapping("/solicitar")
     public ResponseEntity<?> solicitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                             @RequestBody Coleta coleta) {
-        return ResponseEntity.ok(coletaService.solicitar(eu.id(), coleta));
+                                             @RequestBody SolicitarColetaRequest dados) {
+        return ResponseEntity.ok(coletaService.solicitar(eu.id(), dados));
     }
 
     /* A última posição conhecida do caminhão.
