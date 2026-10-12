@@ -1,6 +1,7 @@
 package com.coleta.backend.controller;
 
 import com.coleta.backend.dto.CadastroRequest;
+import com.coleta.backend.dto.UsuarioResponse;
 import com.coleta.backend.security.CookieDeSessao;
 import com.coleta.backend.security.JwtService;
 import com.coleta.backend.security.UsuarioAutenticado;
@@ -31,7 +32,7 @@ public class UsuarioController {
     // Recebe o CadastroRequest, e não a entidade: um "id" no JSON não tem onde cair
     @PostMapping("/cadastrar")
     public ResponseEntity<?> cadastrar(@RequestBody CadastroRequest dados) {
-        return ResponseEntity.ok(usuarioService.cadastrar(dados));
+        return ResponseEntity.ok(UsuarioResponse.de(usuarioService.cadastrar(dados)));
     }
 
     // Rota 2: A Mágica do Login
@@ -41,11 +42,12 @@ public class UsuarioController {
 
         /* O token vai em cookie httpOnly, não no corpo da resposta: assim o
            JavaScript da página nunca encosta nele. O corpo continua trazendo o
-           usuário porque as telas precisam do nome e do tipo — e a senha não
-           vai junto, que o campo é WRITE_ONLY na entidade. */
+           usuário porque as telas precisam do nome e do tipo. Vai como
+           UsuarioResponse: no login de um coletor, a entidade levava junto a
+           cooperativa inteira. */
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, criarCookie(usuario, requisicao).toString())
-                .body(usuario);
+                .body(UsuarioResponse.de(usuario));
     }
 
     // Quem está logado. O front chama ao abrir a página, já que não consegue

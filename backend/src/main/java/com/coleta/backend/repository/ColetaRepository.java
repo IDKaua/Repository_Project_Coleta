@@ -76,7 +76,10 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
      * NULL" é avaliado pelo banco na hora de gravar. Exatamente uma consegue, e
      * o retorno diz quem foi: 1 para quem ganhou, 0 para quem chegou atrasada.
      */
-    @Modifying
+    /* clearAutomatically: sem ele o aceitar() devolvia a coleta ainda SEM
+       cooperativa, porque o JPA respondia com a cópia em memória de antes do
+       UPDATE. Mesmo motivo do gravarPosicao acima. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Coleta c SET c.cooperativa = :cooperativa WHERE c.id = :coletaId AND c.cooperativa IS NULL")
     int aceitarSeAindaEstiverLivre(@Param("coletaId") Long coletaId, @Param("cooperativa") Cooperativa cooperativa);
 }

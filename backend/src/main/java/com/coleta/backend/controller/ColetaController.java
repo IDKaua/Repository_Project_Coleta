@@ -1,5 +1,6 @@
 package com.coleta.backend.controller;
 
+import com.coleta.backend.dto.ColetaResponse;
 import com.coleta.backend.dto.SolicitarColetaRequest;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.security.UsuarioAutenticado;
@@ -25,18 +26,21 @@ public class ColetaController {
 
     /* As coletas que dizem respeito a quem está pedindo. Substituiu a antiga
      * /all, que entregava as coletas de TODO MUNDO — com endereço e telefone —
-     * para qualquer pessoa logada. */
+     * para qualquer pessoa logada.
+     *
+     * Toda rota daqui devolve ColetaResponse, nunca a entidade: ela levava o
+     * morador, o coletor e a cooperativa inteiros, com CPF e e-mail. */
     @GetMapping("/minhas")
-    public List<Coleta> minhasColetas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+    public List<ColetaResponse> minhasColetas(@AuthenticationPrincipal UsuarioAutenticado eu) {
         if (eu.ehCooperativa()) {
-            return coletaService.listarDaCooperativa(eu.id());
+            return resumir(coletaService.listarDaCooperativa(eu.id()));
         }
 
         if (eu.ehColetor()) {
-            return coletaService.listarDoColetor(eu.id());
+            return resumir(coletaService.listarDoColetor(eu.id()));
         }
 
-        return coletaService.listarDoMorador(eu.id());
+        return resumir(coletaService.listarDoMorador(eu.id()));
     }
 
     // Recebe o SolicitarColetaRequest, e não a entidade: id, cooperativa,
@@ -44,7 +48,7 @@ public class ColetaController {
     @PostMapping("/solicitar")
     public ResponseEntity<?> solicitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
                                              @RequestBody SolicitarColetaRequest dados) {
-        return ResponseEntity.ok(coletaService.solicitar(eu.id(), dados));
+        return ResponseEntity.ok(ColetaResponse.de(coletaService.solicitar(eu.id(), dados)));
     }
 
     /* A última posição conhecida do caminhão.
@@ -75,20 +79,20 @@ public class ColetaController {
     // ----- Mural: só cooperativa chega aqui, pelo SecurityConfig -----
 
     @GetMapping("/disponiveis")
-    public List<Coleta> disponiveis(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return coletaService.listarDisponiveisPara(eu.id());
+    public List<ColetaResponse> disponiveis(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return resumir(coletaService.listarDisponiveisPara(eu.id()));
     }
 
     @GetMapping("/recusadas")
-    public List<Coleta> recusadas(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return coletaService.listarRecusadasPor(eu.id());
+    public List<ColetaResponse> recusadas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return resumir(coletaService.listarRecusadasPor(eu.id()));
     }
 
     // Quem chamar primeiro leva. Quem chegar depois recebe 400 com o motivo.
     @PutMapping("/aceitar/{coletaId}")
     public ResponseEntity<?> aceitarColeta(@AuthenticationPrincipal UsuarioAutenticado eu,
                                            @PathVariable Long coletaId) {
-        return ResponseEntity.ok(coletaService.aceitar(coletaId, eu.id()));
+        return ResponseEntity.ok(ColetaResponse.de(coletaService.aceitar(coletaId, eu.id())));
     }
 
     @PutMapping("/recusar/{coletaId}")
@@ -111,7 +115,7 @@ public class ColetaController {
     public ResponseEntity<?> atribuirColetor(@AuthenticationPrincipal UsuarioAutenticado eu,
                                              @PathVariable Long coletaId,
                                              @PathVariable Long coletorId) {
-        return ResponseEntity.ok(coletaService.atribuirColetor(coletaId, coletorId, eu.id()));
+        return ResponseEntity.ok(ColetaResponse.de(coletaService.atribuirColetor(coletaId, coletorId, eu.id())));
     }
 
     // Cooperativa dona, coletor designado e morador podem finalizar. Quem
@@ -128,5 +132,9 @@ public class ColetaController {
                                            @PathVariable Long coletaId) {
         coletaService.excluir(coletaId, eu.id());
         return ResponseEntity.ok("Coleta excluída com sucesso!");
+    }
+
+    private static List<ColetaResponse> resumir(List<Coleta> coletas) {
+        return coletas.stream().map(ColetaResponse::de).toList();
     }
 }

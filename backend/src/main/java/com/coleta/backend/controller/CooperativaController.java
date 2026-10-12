@@ -1,5 +1,6 @@
 package com.coleta.backend.controller;
 
+import com.coleta.backend.dto.ColetorResponse;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Usuario;
 import com.coleta.backend.security.UsuarioAutenticado;
@@ -51,9 +52,12 @@ public class CooperativaController {
         return ResponseEntity.ok("Coletor removido da equipe.");
     }
 
-    // Aqui o Java busca no banco apenas quem trabalha para essa Cooperativa específica
+    // Aqui o Java busca no banco apenas quem trabalha para essa Cooperativa específica.
+    // Devolve ColetorResponse: a entidade levava o endereço de casa de cada um.
     @GetMapping("/meus-coletores")
-    public ResponseEntity<List<Coletor>> listarMeusColetores(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        return ResponseEntity.ok(cooperativaService.listarColetores(eu.id()));
+    public ResponseEntity<List<ColetorResponse>> listarMeusColetores(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return ResponseEntity.ok(cooperativaService.listarColetores(eu.id()).stream()
+                .map(ColetorResponse::de)
+                .toList());
     }
 }
