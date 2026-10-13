@@ -44,6 +44,8 @@ const formatarColeta = (coleta) => ({
   porte: coleta.descricao?.match(/porte (\w+)/)?.[1] || "Pequeno",
   status: ROTULO_DO_STATUS[coleta.status] ?? "Em andamento",
   coletorAtribuido: coleta.coletor?.nome ?? null,
+  // Ids das fotos do material, para as miniaturas
+  fotos: coleta.fotos ?? [],
 });
 
 /**

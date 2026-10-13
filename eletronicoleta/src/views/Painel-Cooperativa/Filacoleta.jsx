@@ -1,4 +1,5 @@
 import React, { forwardRef } from "react";
+import FotosDaColeta from "../../components/FotosDaColeta/FotosDaColeta";
 import {
   BOTAO_EXCLUIR,
   BOTAO_NOVO,
@@ -69,7 +70,10 @@ const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => 
                   <span className={ETIQUETA_ID}>#{coleta.id}</span>
                 </td>
 
-                <td className={CELULA}>{coleta.tipoEquipamento}</td>
+                <td className={CELULA}>
+                  {coleta.tipoEquipamento}
+                  <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+                </td>
                 <td className={CELULA}>{coleta.quantidade}</td>
 
                 <td className={CELULA}>

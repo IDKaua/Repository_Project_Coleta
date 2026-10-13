@@ -26,6 +26,7 @@ const LIMITE_DA_UF = 2;
 const FormEndereco = ({ dados, onSalvar, onCancelar, titulo }) => {
   const [form, setForm] = useState({ ...dados });
   const [erros, setErros] = useState({});
+  const [salvando, setSalvando] = useState(false);
 
   /**
    * Atualiza um campo aplicando a restrição própria dele: telefone recebe
@@ -47,14 +48,23 @@ const FormEndereco = ({ dados, onSalvar, onCancelar, titulo }) => {
     setErros((anterior) => ({ ...anterior, [name]: validarCampo(name, novoValor) }));
   };
 
-  /** Revalida tudo e só entrega o endereço ao componente pai se estiver válido. */
-  const handleSalvar = () => {
+  /**
+   * Revalida tudo e só entrega o endereço ao componente pai se estiver válido.
+   * Enquanto o pai grava na API, o botão fica travado: dois cliques seguidos
+   * cadastrariam o mesmo endereço duas vezes.
+   */
+  const handleSalvar = async () => {
     const errosEncontrados = validarTudo(form);
     setErros(errosEncontrados);
 
     if (temErros(errosEncontrados)) return;
 
-    onSalvar(form);
+    setSalvando(true);
+    try {
+      await onSalvar(form);
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
@@ -155,11 +165,13 @@ const FormEndereco = ({ dados, onSalvar, onCancelar, titulo }) => {
         <button
           type="button"
           onClick={handleSalvar}
+          disabled={salvando}
           className="cursor-pointer rounded-lg border-0 bg-eco-600 px-5 py-[9px]
                      text-[13px] font-bold text-white
-                     transition-colors duration-200 hover:bg-[#3d8c3d]"
+                     transition-colors duration-200 hover:bg-[#3d8c3d]
+                     disabled:cursor-wait disabled:opacity-60"
         >
-          Salvar
+          {salvando ? "Salvando..." : "Salvar"}
         </button>
       </div>
     </div>

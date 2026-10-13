@@ -1,4 +1,5 @@
 import React from "react";
+import FotosDaColeta from "../../../components/FotosDaColeta/FotosDaColeta";
 
 /** Cartão branco base dos dois blocos desta coluna. */
 const CARTAO =
@@ -121,6 +122,16 @@ function ColetaDetails({ coleta, coletado, carregando }) {
           "Status:",
           rotuloDoStatus,
           coletado ? "text-eco-700" : "text-info"
+        )}
+
+        {/* O que o morador fotografou: o coletor sabe o que vai buscar */}
+        {coleta.fotos?.length > 0 && (
+          <div className="pt-3">
+            <p className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-[0.3px] text-[#999]">
+              Fotos do material:
+            </p>
+            <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} tamanho="medio" />
+          </div>
         )}
       </div>
     </div>

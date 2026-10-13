@@ -21,7 +21,10 @@ public record UsuarioResponse(
         String cidade,
         String estado,
         String complemento,
-        String endereco
+        String endereco,
+        // Null se não tem foto. Senão, um número que muda a cada troca: a tela
+        // põe na URL da foto para o navegador não mostrar a antiga do cache.
+        Long fotoVersao
 ) {
 
     public static UsuarioResponse de(Usuario usuario) {
@@ -39,6 +42,7 @@ public record UsuarioResponse(
                 usuario.getCidade(),
                 usuario.getEstado(),
                 usuario.getComplemento(),
-                usuario.getEndereco());
+                usuario.getEndereco(),
+                usuario.getFotoAtualizadaEm() == null ? null : usuario.getFotoAtualizadaEm().toEpochMilli());
     }
 }

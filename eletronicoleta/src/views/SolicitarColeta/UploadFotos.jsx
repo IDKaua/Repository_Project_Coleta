@@ -7,9 +7,9 @@ const MAXIMO_DE_FOTOS = 3;
 /**
  * Cartão "Anexar Fotos": permite anexar até três imagens do material.
  *
- * ATENÇÃO — funcionalidade incompleta: as fotos são escolhidas e exibidas
- * aqui, mas o envio da solicitação ainda não as manda para a API (o back-end
- * não tem rota de upload). A tela promete algo que não chega ao servidor.
+ * Aqui as fotos só são escolhidas e exibidas. Quem as envia é a tela de
+ * solicitação, logo depois de criar a coleta. O limite de três é o mesmo do
+ * back-end (FotoService.MAXIMO_POR_COLETA).
  *
  * @param {Array}    fotos    Fotos já escolhidas ({ file, url }).
  * @param {Function} setFotos Atualiza a lista de fotos.

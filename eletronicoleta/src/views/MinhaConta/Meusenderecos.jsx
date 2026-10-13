@@ -1,23 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import FormEndereco from "./FormEndereco";
+import { requisitar, rotas } from "../../services/api";
 import { BOTAO_ACAO, CARTAO, TITULO_SECAO } from "./estilos";
-
-/* Endereço de exemplo exibido enquanto a tela não é ligada à API.
-   ATENÇÃO: é dado fixo de demonstração — o back-end ainda não tem rotas de
-   endereço, então nada aqui é salvo de verdade. */
-const ENDERECOS_DE_EXEMPLO = [
-  {
-    id: 1,
-    tipo: "Endereço Principal",
-    nome: "João Silva",
-    rua: "Rua Exemplo",
-    numero: "123",
-    bairro: "Bairro",
-    cidade: "Cidade",
-    uf: "SP",
-    telefone: "",
-  },
-];
 
 /** Formulário em branco, usado ao cadastrar um endereço novo. */
 const ENDERECO_VAZIO = {
@@ -41,36 +25,88 @@ const CLASSES_BOTAO_ICONE =
  * Painel "Meus Endereços": lista os endereços salvos e permite cadastrar,
  * editar e remover. Enquanto um endereço está em edição, o item da lista dá
  * lugar ao formulário, no mesmo espaço.
+ *
+ * Tudo passa pela API: a lista só muda na tela depois que o servidor confirma.
+ * Se a gravação falhar, o formulário continua aberto com o que foi digitado.
  */
 const MeusEnderecos = () => {
-  const [enderecos, setEnderecos] = useState(ENDERECOS_DE_EXEMPLO);
+  const [enderecos, setEnderecos] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroAoCarregar, setErroAoCarregar] = useState("");
   const [idEmEdicao, setIdEmEdicao] = useState(null);
   const [adicionando, setAdicionando] = useState(false);
 
+  useEffect(() => {
+    const buscarEnderecos = async () => {
+      try {
+        const lista = await requisitar(rotas.enderecos());
+        setEnderecos(Array.isArray(lista) ? lista : []);
+      } catch (falha) {
+        console.error("Erro ao buscar os endereços:", falha);
+        setErroAoCarregar(falha.message || "Não foi possível carregar os endereços.");
+      } finally {
+        setCarregando(false);
+      }
+    };
+
+    buscarEnderecos();
+  }, []);
+
   /** Remove um endereço, pedindo confirmação antes. */
-  const remover = (id) => {
-    if (window.confirm("Remover este endereço?")) {
+  const remover = async (id) => {
+    if (!window.confirm("Remover este endereço?")) return;
+
+    try {
+      await requisitar(rotas.endereco(id), { metodo: "DELETE" });
       setEnderecos((anteriores) => anteriores.filter((e) => e.id !== id));
+    } catch (falha) {
+      alert(falha.message || "Não foi possível remover o endereço.");
     }
   };
 
   /** Grava as alterações de um endereço já existente. */
-  const salvarEdicao = (form) => {
-    setEnderecos((anteriores) =>
-      anteriores.map((e) => (e.id === form.id ? form : e))
-    );
-    setIdEmEdicao(null);
+  const salvarEdicao = async (form) => {
+    try {
+      const salvo = await requisitar(rotas.endereco(form.id), {
+        metodo: "PUT",
+        corpo: form,
+      });
+
+      setEnderecos((anteriores) =>
+        anteriores.map((e) => (e.id === salvo.id ? salvo : e))
+      );
+      setIdEmEdicao(null);
+    } catch (falha) {
+      alert(falha.message || "Não foi possível salvar o endereço.");
+    }
   };
 
-  /** Acrescenta um endereço novo à lista. */
-  const salvarNovo = (form) => {
-    setEnderecos((anteriores) => [...anteriores, { ...form, id: Date.now() }]);
-    setAdicionando(false);
+  /** Cadastra um endereço novo. O id vem do servidor. */
+  const salvarNovo = async (form) => {
+    try {
+      const salvo = await requisitar(rotas.enderecos(), {
+        metodo: "POST",
+        corpo: form,
+      });
+
+      setEnderecos((anteriores) => [...anteriores, salvo]);
+      setAdicionando(false);
+    } catch (falha) {
+      alert(falha.message || "Não foi possível salvar o endereço.");
+    }
   };
+
+  /** Texto no lugar da lista enquanto carrega, se falhou ou se está vazia. */
+  const aviso = carregando
+    ? "Carregando endereços..."
+    : erroAoCarregar ||
+      (enderecos.length === 0 && !adicionando ? "Nenhum endereço salvo ainda." : "");
 
   return (
     <div className={CARTAO}>
       <h3 className={TITULO_SECAO}>Endereços Salvos</h3>
+
+      {aviso && <p className="py-4 text-center text-[13px] text-[#6b7280]">{aviso}</p>}
 
       <div className="flex flex-col">
         {enderecos.map((endereco) =>
@@ -137,14 +173,18 @@ const MeusEnderecos = () => {
         )}
       </div>
 
-      {adicionando ? (
+      {adicionando && (
         <FormEndereco
           dados={ENDERECO_VAZIO}
           titulo="Novo Endereço"
           onSalvar={salvarNovo}
           onCancelar={() => setAdicionando(false)}
         />
-      ) : (
+      )}
+
+      {/* Só oferece adicionar depois que a lista carregou: antes disso, um
+          endereço novo poderia sumir quando a resposta chegasse */}
+      {!adicionando && !carregando && !erroAoCarregar && (
         <button
           type="button"
           onClick={() => setAdicionando(true)}

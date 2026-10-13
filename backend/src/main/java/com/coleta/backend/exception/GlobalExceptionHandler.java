@@ -7,6 +7,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -51,6 +52,14 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("\n"));
 
         return ResponseEntity.badRequest().body(mensagens);
+    }
+
+    // Arquivo maior que o spring.servlet.multipart do application.properties.
+    // O Spring barra antes de chegar ao Controller, por isso o aviso é aqui.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<String> handleArquivoGrande(MaxUploadSizeExceededException exception) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body("A imagem é grande demais. Envie fotos de até 5 MB.");
     }
 
     // JSON quebrado, ou texto onde era número (latitude "abc", por exemplo)

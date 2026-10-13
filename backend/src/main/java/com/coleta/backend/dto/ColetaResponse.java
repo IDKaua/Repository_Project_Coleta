@@ -4,6 +4,8 @@ import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Usuario;
 
+import java.util.List;
+
 // O que as telas recebem de uma coleta, e NADA além disso.
 //
 // Antes as rotas devolviam a entidade Coleta, e o Spring levava junto o morador,
@@ -24,7 +26,9 @@ public record ColetaResponse(
         Double latitude,
         Double longitude,
         MoradorResumo morador,
-        ColetorResumo coletor
+        ColetorResumo coletor,
+        // Só os ids: cada foto se busca em /api/coletas/{id}/fotos/{fotoId}
+        List<Long> fotos
 ) {
 
     // Do morador, só o que o coletor e a cooperativa precisam para atender
@@ -35,7 +39,9 @@ public record ColetaResponse(
     public record ColetorResumo(Long id, String nome, String placaVeiculo) {
     }
 
-    public static ColetaResponse de(Coleta coleta) {
+    // As fotos vêm de fora porque não ficam na entidade: quem monta a lista
+    // busca os ids de todas as coletas numa consulta só (FotoService).
+    public static ColetaResponse de(Coleta coleta, List<Long> fotos) {
         return new ColetaResponse(
                 coleta.getId(),
                 coleta.getNome(),
@@ -47,7 +53,8 @@ public record ColetaResponse(
                 coleta.getLatitude(),
                 coleta.getLongitude(),
                 resumir(coleta.getMorador()),
-                resumir(coleta.getColetor()));
+                resumir(coleta.getColetor()),
+                fotos);
     }
 
     private static MoradorResumo resumir(Usuario morador) {

@@ -15,6 +15,7 @@ import UploadFotos from "./UploadFotos";
 import InfoLixo from "./InfoLixo";
 import Agendamento from "./Agendamento";
 import { requisitar, rotas } from "../../services/api";
+import { reduzirImagem } from "../../services/imagens";
 import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
 import { CARTAO_COLETA } from "./estilos";
 
@@ -120,6 +121,7 @@ const SolicitarColeta = () => {
   const [posicaoExata, setPosicaoExata] = useState(null);
   const [enderecoFormatado, setEnderecoFormatado] = useState("");
   const [buscandoGPS, setBuscandoGPS] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   /* Rede de segurança: a rota já é protegida pelo ProtectedRoute, mas a tela
      depende do id do usuário para enviar a solicitação. */
@@ -197,11 +199,36 @@ const SolicitarColeta = () => {
       longitude: posicaoExata[1],
     };
 
+    setEnviando(true);
+
     try {
-      await requisitar(rotas.solicitarColeta(), {
+      const coleta = await requisitar(rotas.solicitarColeta(), {
         metodo: "POST",
         corpo: dadosParaApi,
       });
+
+      /* As fotos vão num segundo envio, para a coleta recém-criada. Se elas
+         falharem, a coleta já existe e continua valendo: avisa e segue em
+         frente, em vez de fazer a pessoa pedir tudo de novo. */
+      if (fotos.length > 0) {
+        try {
+          const envio = new FormData();
+          for (const foto of fotos) {
+            envio.append("fotos", await reduzirImagem(foto.file));
+          }
+
+          await requisitar(rotas.fotosDaColeta(coleta.id), {
+            metodo: "POST",
+            corpo: envio,
+          });
+        } catch (falhaNasFotos) {
+          console.error("Erro ao enviar as fotos:", falhaNasFotos);
+          alert(
+            "A coleta foi solicitada, mas as fotos não foram enviadas: " +
+              (falhaNasFotos.message || "erro desconhecido.")
+          );
+        }
+      }
 
       alert("Sucesso! O caminhão da cooperativa foi acionado.");
 
@@ -212,6 +239,8 @@ const SolicitarColeta = () => {
     } catch (falha) {
       console.error("Erro ao solicitar a coleta:", falha);
       alert(falha.message || "Erro ao solicitar a coleta. Verifique os dados.");
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -297,11 +326,13 @@ const SolicitarColeta = () => {
 
           <button
             type="submit"
+            disabled={enviando}
             className="mx-auto mb-2.5 mt-10 block w-fit min-w-[300px] cursor-pointer
                        rounded-lg border-0 bg-eco-600 px-10 py-[15px] font-bold uppercase
-                       text-white transition-colors duration-300 hover:bg-[#367537]"
+                       text-white transition-colors duration-300 hover:bg-[#367537]
+                       disabled:cursor-wait disabled:opacity-60"
           >
-            Enviar Solicitação
+            {enviando ? "Enviando..." : "Enviar Solicitação"}
           </button>
         </form>
       </main>

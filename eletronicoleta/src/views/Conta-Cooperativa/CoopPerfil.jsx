@@ -1,5 +1,7 @@
 import React, { useState, useRef } from "react";
-import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
+import { requisitar, rotas, urlDaFotoDePerfil } from "../../services/api";
+import { reduzirImagem } from "../../services/imagens";
+import { lerUsuarioLogado, salvarUsuarioLogado } from "../../services/autenticacao";
 import { BOTAO_SALVAR, TITULO_SECAO } from "./estilos";
 
 /** Aplica a máscara de telefone, aceitando fixo (10 dígitos) e celular (11). */
@@ -67,22 +69,19 @@ const CAMPOS_EDITAVEIS = ["telefone", "endereco"];
 /**
  * Monta os valores iniciais a partir da sessão.
  *
- * O endereço é montado juntando os campos soltos do cadastro (rua, número,
- * bairro, cidade e estado), que o back-end guarda separados.
+ * O endereço é o campo `endereco` da conta, o mesmo que o "Salvar" grava.
+ * Antes ele era montado juntando rua, número e bairro — campos que o cadastro
+ * nunca preenche —, e por isso o campo abria sempre vazio.
  */
 const montarFormularioInicial = () => {
   const usuario = lerUsuarioLogado();
-
-  const enderecoCompleto = usuario?.rua
-    ? `${usuario.rua || ""}, ${usuario.numero || ""}, ${usuario.bairro || ""}, ${usuario.cidade || ""} - ${usuario.estado || ""}`
-    : "";
 
   return {
     nome: usuario?.nome || "Nome não informado",
     email: usuario?.email || "email@naoinformado.com",
     telefone: formatarTelefone(usuario?.telefone || ""),
     cnpj: formatarCNPJ(usuario?.documento || ""),
-    endereco: enderecoCompleto,
+    endereco: usuario?.endereco || "",
   };
 };
 
@@ -95,30 +94,41 @@ const montarFormularioInicial = () => {
 const CoopPerfil = () => {
   const referenciaDoArquivo = useRef(null);
 
-  const [foto, setFoto] = useState(() => lerUsuarioLogado()?.foto || null);
+  const [foto, setFoto] = useState(() => urlDaFotoDePerfil(lerUsuarioLogado()));
   const [form, setForm] = useState(montarFormularioInicial);
   const [editando, setEditando] = useState({ telefone: false, endereco: false });
   const [erros, setErros] = useState({});
+  const [salvando, setSalvando] = useState(false);
 
-  /** Troca o logotipo e o guarda na sessão, para o cabeçalho refletir a mudança. */
-  const handleFoto = (evento) => {
+  /**
+   * Troca o logotipo, gravando no servidor. Aparece na hora; se o envio
+   * falhar, o anterior volta. Igual à foto do perfil do morador.
+   */
+  const handleFoto = async (evento) => {
     const arquivo = evento.target.files[0];
+    evento.target.value = ""; // Escolher o mesmo arquivo de novo dispara o evento
     if (!arquivo) return;
 
+    const fotoAnterior = foto;
     setFoto(URL.createObjectURL(arquivo));
 
-    const leitor = new FileReader();
+    try {
+      const envio = new FormData();
+      envio.append("foto", await reduzirImagem(arquivo));
 
-    leitor.onloadend = () => {
-      const usuario = lerUsuarioLogado();
-      if (!usuario) return;
+      const atualizado = await requisitar(rotas.fotoDePerfil(), {
+        metodo: "PUT",
+        corpo: envio,
+      });
 
-      usuario.foto = leitor.result;
-      localStorage.setItem("usuarioLogado", JSON.stringify(usuario));
-      notificar(EVENTOS.USUARIO_ATUALIZADO);
-    };
-
-    leitor.readAsDataURL(arquivo);
+      // O `foto` em base64 era o jeito antigo de guardar; sai da sessão
+      const { foto: _base64Antigo, ...sessao } = { ...lerUsuarioLogado(), ...atualizado };
+      salvarUsuarioLogado(sessao);
+      setFoto(urlDaFotoDePerfil(sessao));
+    } catch (falha) {
+      setFoto(fotoAnterior);
+      alert(falha.message || "Não foi possível trocar o logotipo.");
+    }
   };
 
   /** Atualiza um campo, aplicando máscara e validando durante a digitação. */
@@ -144,8 +154,8 @@ const CoopPerfil = () => {
     setEditando((anterior) => ({ ...anterior, [campo]: !anterior[campo] }));
   };
 
-  /** Valida tudo e encerra o modo de edição. */
-  const handleSalvar = () => {
+  /** Valida tudo, grava na API e encerra o modo de edição. */
+  const handleSalvar = async () => {
     const novosErros = {};
     CAMPOS_EDITAVEIS.forEach((campo) => {
       novosErros[campo] = validar(campo, form[campo]);
@@ -158,11 +168,31 @@ const CoopPerfil = () => {
       return;
     }
 
-    setEditando({ telefone: false, endereco: false });
+    setSalvando(true);
 
-    // TODO: assim como no perfil do morador, ainda não existe rota de
-    // atualização na API — a alteração vale só enquanto a tela está aberta.
-    alert("Alterações salvas com sucesso!");
+    try {
+      // Nome e CNPJ não vão: são definidos no cadastro e não mudam aqui
+      const atualizado = await requisitar(rotas.atualizarPerfil(), {
+        metodo: "PUT",
+        corpo: { telefone: form.telefone, endereco: form.endereco },
+      });
+
+      // Mantém a sessão do navegador em dia, preservando o logotipo
+      salvarUsuarioLogado({ ...lerUsuarioLogado(), ...atualizado });
+
+      setForm((anterior) => ({
+        ...anterior,
+        telefone: formatarTelefone(atualizado.telefone),
+        endereco: atualizado.endereco || "",
+      }));
+      setEditando({ telefone: false, endereco: false });
+
+      alert("Alterações salvas com sucesso!");
+    } catch (falha) {
+      alert(falha.message || "Não foi possível salvar as alterações.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
@@ -283,8 +313,13 @@ const CoopPerfil = () => {
         );
       })}
 
-      <button type="button" onClick={handleSalvar} className={BOTAO_SALVAR}>
-        Salvar Alterações
+      <button
+        type="button"
+        onClick={handleSalvar}
+        disabled={salvando}
+        className={`${BOTAO_SALVAR} disabled:cursor-wait disabled:opacity-60`}
+      >
+        {salvando ? "Salvando..." : "Salvar Alterações"}
       </button>
     </div>
   );

@@ -12,6 +12,7 @@ import com.coleta.backend.repository.ColetaRepository;
 import com.coleta.backend.repository.ColetaRecusadaRepository;
 import com.coleta.backend.repository.ColetorRepository;
 import com.coleta.backend.repository.CooperativaRepository;
+import com.coleta.backend.repository.FotoColetaRepository;
 import com.coleta.backend.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,9 @@ public class ColetaService {
 
     @Autowired
     private ColetaRecusadaRepository coletaRecusadaRepository;
+
+    @Autowired
+    private FotoColetaRepository fotoColetaRepository;
 
     /* Monta a coleta do zero, campo por campo, a partir do que a tela mandou.
      * O id nunca vem de fora, então o save() só pode criar uma coleta nova. E
@@ -183,8 +187,9 @@ public class ColetaService {
     public void excluir(Long coletaId, Long cooperativaId) {
         exigirQueSejaDona(buscar(coletaId), cooperativaId);
 
-        // As recusas apontam para a coleta, entao saem antes dela
+        // As recusas e as fotos apontam para a coleta, entao saem antes dela
         coletaRecusadaRepository.deleteByColetaId(coletaId);
+        fotoColetaRepository.apagarDaColeta(coletaId);
         coletaRepository.deleteById(coletaId);
     }
 

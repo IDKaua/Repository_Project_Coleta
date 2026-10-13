@@ -56,6 +56,14 @@ export const rotas = {
   login: () => `${API_URL}/api/usuarios/login`,
   // Apaga o cookie do token. Só o servidor consegue: ele é httpOnly
   logout: () => `${API_URL}/api/usuarios/logout`,
+  // PUT com os campos alterados em "Meu Perfil" (ou no perfil da cooperativa)
+  atualizarPerfil: () => `${API_URL}/api/usuarios/eu`,
+  // PUT (multipart, campo "foto") troca; GET devolve a imagem
+  fotoDePerfil: () => `${API_URL}/api/usuarios/eu/foto`,
+
+  // ----- Meus Endereços (sempre os de quem está logado) -----
+  enderecos: () => `${API_URL}/api/enderecos`,
+  endereco: (enderecoId) => `${API_URL}/api/enderecos/${enderecoId}`,
 
   /* ----- Coletas -----
      Nenhuma destas leva id de quem está agindo: o back-end tira do token.
@@ -65,6 +73,11 @@ export const rotas = {
   posicaoDaColeta: (coletaId) =>
     `${API_URL}/api/coletas/${coletaId}/posicao`,
   solicitarColeta: () => `${API_URL}/api/coletas/solicitar`,
+  // POST (multipart, campo "fotos") anexa as fotos do material
+  fotosDaColeta: (coletaId) => `${API_URL}/api/coletas/${coletaId}/fotos`,
+  // A imagem de uma foto, para usar direto no src de um <img>
+  fotoDaColeta: (coletaId, fotoId) =>
+    `${API_URL}/api/coletas/${coletaId}/fotos/${fotoId}`,
   atribuirColetor: (coletaId, coletorId) =>
     `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,
   finalizarColeta: (coletaId) => `${API_URL}/api/coletas/finalizar/${coletaId}`,
@@ -86,6 +99,21 @@ export const rotas = {
     `${API_URL}/api/cooperativas/coletores/${coletorId}`,
 };
 
+/**
+ * Endereço da foto de perfil do usuário, pronto para o src de um <img>, ou
+ * null se ele não tem foto.
+ *
+ * O `?v=` muda a cada troca de foto. O back-end manda o navegador guardar a
+ * imagem por bastante tempo; sem a versão na URL, a foto antiga continuaria
+ * aparecendo depois da troca.
+ *
+ * @param {object|null} usuario Usuário logado (a sessão salva no navegador).
+ * @returns {string|null}
+ */
+export function urlDaFotoDePerfil(usuario) {
+  return usuario?.fotoVersao ? `${rotas.fotoDePerfil()}?v=${usuario.fotoVersao}` : null;
+}
+
 /* --------------------------------------------------------------------------
    Funções auxiliares de requisição
    -------------------------------------------------------------------------- */
@@ -99,7 +127,8 @@ export const rotas = {
  * @param {string} url      Endereço completo (use o objeto `rotas` acima).
  * @param {object} opcoes   Configurações extras do fetch.
  * @param {string} opcoes.metodo  Verbo HTTP: GET, POST, PUT ou DELETE.
- * @param {object} opcoes.corpo   Objeto que será enviado como JSON.
+ * @param {object} opcoes.corpo   Objeto que será enviado como JSON, ou um
+ *                          FormData para envio de arquivos.
  * @param {boolean} opcoes.autenticando  true só na chamada de login: nela, 401
  *                          é senha errada, e não sessão vencida.
  * @returns {Promise<any>}  Corpo da resposta (objeto, ou texto se não for JSON).
@@ -107,10 +136,15 @@ export const rotas = {
  *                          mensagem do erro é a que o back-end devolveu.
  */
 export async function requisitar(url, { metodo = "GET", corpo, autenticando = false } = {}) {
+  /* FormData (upload de fotos) vai como está e SEM Content-Type: quem monta o
+     cabeçalho é o navegador, porque ele precisa incluir a "fronteira" que
+     separa os arquivos. Escrito à mão, o servidor não consegue ler o envio. */
+  const ehFormulario = corpo instanceof FormData;
+
   const resposta = await fetch(url, {
     method: metodo,
-    headers: corpo ? { "Content-Type": "application/json" } : undefined,
-    body: corpo ? JSON.stringify(corpo) : undefined,
+    headers: corpo && !ehFormulario ? { "Content-Type": "application/json" } : undefined,
+    body: corpo ? (ehFormulario ? corpo : JSON.stringify(corpo)) : undefined,
   });
 
   // O back-end responde ora com JSON, ora com texto puro (ex.: "Coleta

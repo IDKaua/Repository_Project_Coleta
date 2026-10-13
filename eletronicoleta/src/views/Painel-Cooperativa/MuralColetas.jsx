@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import FotosDaColeta from "../../components/FotosDaColeta/FotosDaColeta";
 import {
   BOTAO_CANCELAR,
   BOTAO_NOVO,
@@ -47,7 +48,11 @@ const ColunasDaColeta = ({ coleta }) => {
       <td className={CELULA}>
         <span className={ETIQUETA_ID}>#{coleta.id}</span>
       </td>
-      <td className={CELULA}>{coleta.tipoEquipamento}</td>
+      <td className={CELULA}>
+        {coleta.tipoEquipamento}
+        {/* As fotos ajudam a decidir se vale aceitar */}
+        <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+      </td>
       <td className={CELULA}>{coleta.quantidade}</td>
       <td className={CELULA}>
         <span className={`${ETIQUETA} ${corDoPorte}`}>{coleta.porte}</span>

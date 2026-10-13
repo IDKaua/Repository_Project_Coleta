@@ -1,7 +1,9 @@
 package com.coleta.backend.service;
 
+import com.coleta.backend.dto.AtualizarPerfilRequest;
 import com.coleta.backend.dto.CadastroRequest;
 import com.coleta.backend.exception.InvalidCredentialsException;
+import com.coleta.backend.exception.ResourceNotFoundException;
 import com.coleta.backend.exception.BusinessRuleException;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Cooperativa;
@@ -119,6 +121,21 @@ public class UsuarioService {
 
         loginsPorDocumento.zerar(chaveDocumento);
         return usuario;
+    }
+
+    /* Grava o que a pessoa mudou na tela de perfil. Só os campos que vieram:
+     * null quer dizer "não mexer". O id vem do token, então cada um só
+     * altera a própria conta. */
+    public Usuario atualizarPerfil(Long usuarioId, AtualizarPerfilRequest dados) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Conta não encontrada."));
+
+        if (dados.nome() != null) usuario.setNome(dados.nome().trim());
+        if (dados.email() != null) usuario.setEmail(dados.email().trim());
+        if (dados.telefone() != null) usuario.setTelefone(dados.telefone().trim());
+        if (dados.endereco() != null) usuario.setEndereco(dados.endereco().trim());
+
+        return usuarioRepository.save(usuario);
     }
 
     // Com e sem máscara são o mesmo CPF para o limitador; senão, trocar a

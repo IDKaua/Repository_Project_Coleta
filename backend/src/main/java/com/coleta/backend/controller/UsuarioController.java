@@ -1,12 +1,19 @@
 package com.coleta.backend.controller;
 
+import com.coleta.backend.dto.AtualizarPerfilRequest;
 import com.coleta.backend.dto.CadastroRequest;
 import com.coleta.backend.dto.UsuarioResponse;
 import com.coleta.backend.security.CookieDeSessao;
 import com.coleta.backend.security.EnderecoDoCliente;
 import com.coleta.backend.security.JwtService;
 import com.coleta.backend.security.UsuarioAutenticado;
+import com.coleta.backend.model.FotoPerfil;
+import com.coleta.backend.service.FotoService;
 import com.coleta.backend.service.UsuarioService;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import java.time.Duration;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
@@ -28,6 +35,9 @@ public class UsuarioController {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private FotoService fotoService;
 
     // Rota 1: O Cadastro Inteligente (Separa Morador e Cooperativa)
     // Recebe o CadastroRequest, e não a entidade: um "id" no JSON não tem onde cair
@@ -65,6 +75,43 @@ public class UsuarioController {
                 "id", autenticado.id(),
                 "nome", autenticado.nome() == null ? "" : autenticado.nome(),
                 "tipoUsuario", autenticado.tipo()));
+    }
+
+    /* Salva o que a pessoa alterou em "Meu Perfil" ou no perfil da cooperativa.
+       Não leva id na URL: a conta alterada é sempre a de quem está logado.
+
+       Devolve um cookie novo porque o nome também vai dentro do token: sem
+       isso, quem trocasse o nome continuaria com o antigo até entrar de novo. */
+    @PutMapping("/eu")
+    public ResponseEntity<?> atualizarPerfil(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                             @Valid @RequestBody AtualizarPerfilRequest dados,
+                                             HttpServletRequest requisicao) {
+        Usuario usuario = usuarioService.atualizarPerfil(eu.id(), dados);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, criarCookie(usuario, requisicao).toString())
+                .body(UsuarioResponse.de(usuario));
+    }
+
+    /* Troca a foto de perfil (ou o logotipo da cooperativa). Vai em multipart,
+       no campo "foto". Devolve o usuário com a fotoVersao nova. */
+    @PutMapping(value = "/eu/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> trocarFoto(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                        @RequestParam("foto") MultipartFile foto) {
+        return ResponseEntity.ok(UsuarioResponse.de(fotoService.trocarFotoDePerfil(eu.id(), foto)));
+    }
+
+    /* A própria foto de perfil, para o <img> do cabeçalho e do perfil. A tela
+       acrescenta ?v=fotoVersao na URL: trocou a foto, mudou a URL, e o cache
+       longo abaixo nunca mostra a antiga. */
+    @GetMapping("/eu/foto")
+    public ResponseEntity<byte[]> verFoto(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        FotoPerfil foto = fotoService.buscarFotoDePerfil(eu.id());
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(foto.getTipo()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(foto.getConteudo());
     }
 
     // Apaga o cookie. Sem sessão no servidor, sair é só isso.

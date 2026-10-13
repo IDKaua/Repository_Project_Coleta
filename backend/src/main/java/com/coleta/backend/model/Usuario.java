@@ -36,6 +36,12 @@ public class Usuario {
     private String complemento; // Opcional, para casos como "Casa", "Apartamento", etc.
     private String endereco;
 
+    // Quando a foto de perfil foi trocada pela última vez; null se não tem foto.
+    // A imagem fica na tabela foto_perfil. Este campo é o que deixa a tela
+    // saber se há foto sem precisar carregá-la, e serve de "versão" na URL
+    // para o navegador não mostrar a foto antiga guardada em cache.
+    private java.time.Instant fotoAtualizadaEm;
+
 
     // Getters e Setters
     public Long getId() { return id; }
@@ -68,6 +74,8 @@ public class Usuario {
     public void setComplemento(String complemento) { this.complemento = complemento; }
     public String getEndereco() { return endereco; }
     public void setEndereco(String endereco) { this.endereco = endereco; }
+    public java.time.Instant getFotoAtualizadaEm() { return fotoAtualizadaEm; }
+    public void setFotoAtualizadaEm(java.time.Instant fotoAtualizadaEm) { this.fotoAtualizadaEm = fotoAtualizadaEm; }
 
     
 }

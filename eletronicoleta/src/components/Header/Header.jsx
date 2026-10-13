@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
-import { requisitar, rotas } from "../../services/api";
+import { requisitar, rotas, urlDaFotoDePerfil } from "../../services/api";
 import {
   EVENTOS,
   encerrarSessao,
@@ -283,9 +283,9 @@ const Header = () => {
                 to={linkDoPerfil}
                 className="flex cursor-pointer items-center gap-2.5 text-white no-underline"
               >
-                {usuarioLogado.foto ? (
+                {urlDaFotoDePerfil(usuarioLogado) ? (
                   <img
-                    src={usuarioLogado.foto}
+                    src={urlDaFotoDePerfil(usuarioLogado)}
                     alt="Foto de perfil"
                     className="h-[35px] w-[35px] rounded-full object-cover"
                   />

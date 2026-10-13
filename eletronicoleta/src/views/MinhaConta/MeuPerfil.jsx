@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import pontosService from "../../services/pontosService";
-import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
+import { requisitar, rotas, urlDaFotoDePerfil } from "../../services/api";
+import { reduzirImagem } from "../../services/imagens";
+import { lerUsuarioLogado, salvarUsuarioLogado } from "../../services/autenticacao";
 import { BOTAO_ACAO, CARTAO, TITULO_SECAO } from "./estilos";
 
 /* --------------------------------------------------------------------------
@@ -51,8 +53,10 @@ const validar = (campo, valor) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) return "Email inválido.";
       return "";
 
+    // Obrigatório, como no cadastro: o back-end não aceita apagar o telefone
     case "telefone":
-      if (valor && valor.replace(/\D/g, "").length < 10) {
+      if (!valor?.trim()) return "Telefone é obrigatório.";
+      if (valor.replace(/\D/g, "").length < 10) {
         return "Telefone inválido (mín. 10 dígitos).";
       }
       return "";
@@ -101,7 +105,7 @@ const montarFormularioInicial = () => {
 const MeuPerfil = () => {
   const referenciaDoArquivo = useRef(null);
 
-  const [foto, setFoto] = useState(() => lerUsuarioLogado()?.foto || null);
+  const [foto, setFoto] = useState(() => urlDaFotoDePerfil(lerUsuarioLogado()));
   const [mostrarExtrato, setMostrarExtrato] = useState(false);
   const [saldo, setSaldo] = useState(pontosService.getPontos());
   const [extrato, setExtrato] = useState(pontosService.getExtrato());
@@ -109,6 +113,7 @@ const MeuPerfil = () => {
   const [form, setForm] = useState(montarFormularioInicial);
   const [editando, setEditando] = useState({ nome: false, email: false, telefone: false });
   const [erros, setErros] = useState({});
+  const [salvando, setSalvando] = useState(false);
 
   /**
    * Fica de olho em mudanças no saldo de pontos — que pode ser creditado pela
@@ -130,32 +135,40 @@ const MeuPerfil = () => {
   }, []);
 
   /**
-   * Troca a foto de perfil.
+   * Troca a foto de perfil, gravando no servidor.
    *
-   * A imagem é exibida na hora por uma URL temporária e, em paralelo,
-   * convertida para base64 e guardada na sessão — é o que faz a foto
-   * sobreviver ao recarregar a página e aparecer no cabeçalho.
+   * A imagem aparece na hora por uma URL temporária. Se o envio falhar, a
+   * foto anterior volta. Antes a imagem ficava só no navegador, em base64:
+   * sumia ao trocar de computador.
    *
    * @param {Event} evento Seleção de arquivo.
    */
-  const handleFotoChange = (evento) => {
+  const handleFotoChange = async (evento) => {
     const arquivo = evento.target.files[0];
+    evento.target.value = ""; // Escolher o mesmo arquivo de novo dispara o evento
     if (!arquivo) return;
 
+    const fotoAnterior = foto;
     setFoto(URL.createObjectURL(arquivo));
 
-    const leitor = new FileReader();
+    try {
+      const envio = new FormData();
+      envio.append("foto", await reduzirImagem(arquivo));
 
-    leitor.onloadend = () => {
-      const usuario = lerUsuarioLogado();
-      if (!usuario) return;
+      const atualizado = await requisitar(rotas.fotoDePerfil(), {
+        metodo: "PUT",
+        corpo: envio,
+      });
 
-      usuario.foto = leitor.result;
-      localStorage.setItem("usuarioLogado", JSON.stringify(usuario));
-      notificar(EVENTOS.USUARIO_ATUALIZADO);
-    };
-
-    leitor.readAsDataURL(arquivo);
+      /* A sessão passa a ter a fotoVersao nova, e o cabeçalho troca a foto. O
+         `foto` antigo, em base64, sai: era o jeito anterior de guardar. */
+      const { foto: _base64Antigo, ...sessao } = { ...lerUsuarioLogado(), ...atualizado };
+      salvarUsuarioLogado(sessao);
+      setFoto(urlDaFotoDePerfil(sessao));
+    } catch (falha) {
+      setFoto(fotoAnterior);
+      alert(falha.message || "Não foi possível trocar a foto.");
+    }
   };
 
   /** Atualiza um campo, aplicando máscara e validando enquanto o usuário digita. */
@@ -185,8 +198,8 @@ const MeuPerfil = () => {
     setEditando((anterior) => ({ ...anterior, [campo]: !anterior[campo] }));
   };
 
-  /** Valida tudo e encerra o modo de edição. */
-  const handleSalvar = () => {
+  /** Valida tudo, grava na API e encerra o modo de edição. */
+  const handleSalvar = async () => {
     const novosErros = {};
     CAMPOS_VALIDAVEIS.forEach((campo) => {
       novosErros[campo] = validar(campo, form[campo]);
@@ -199,11 +212,33 @@ const MeuPerfil = () => {
       return;
     }
 
-    setEditando({ nome: false, email: false, telefone: false });
+    setSalvando(true);
 
-    // TODO: os dados ainda não são enviados à API — o back-end não tem rota de
-    // atualização de perfil. Hoje a alteração vale só enquanto a tela está aberta.
-    alert("Alterações salvas com sucesso!");
+    try {
+      const atualizado = await requisitar(rotas.atualizarPerfil(), {
+        metodo: "PUT",
+        corpo: { nome: form.nome, email: form.email, telefone: form.telefone },
+      });
+
+      /* Atualiza a sessão guardada no navegador, para o cabeçalho mostrar o
+         nome novo e a tela abrir já com os dados novos. O espalhamento mantém
+         o que só existe ali, como a foto. */
+      salvarUsuarioLogado({ ...lerUsuarioLogado(), ...atualizado });
+
+      setForm((anterior) => ({
+        ...anterior,
+        nome: atualizado.nome,
+        email: atualizado.email,
+        telefone: formatarTelefone(atualizado.telefone),
+      }));
+      setEditando({ nome: false, email: false, telefone: false });
+
+      alert("Alterações salvas com sucesso!");
+    } catch (falha) {
+      alert(falha.message || "Não foi possível salvar as alterações.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
@@ -396,8 +431,13 @@ const MeuPerfil = () => {
         );
       })}
 
-      <button type="button" onClick={handleSalvar} className={BOTAO_ACAO}>
-        Salvar Alterações
+      <button
+        type="button"
+        onClick={handleSalvar}
+        disabled={salvando}
+        className={`${BOTAO_ACAO} disabled:cursor-wait disabled:opacity-60`}
+      >
+        {salvando ? "Salvando..." : "Salvar Alterações"}
       </button>
     </div>
   );
