@@ -54,6 +54,8 @@ export const rotas = {
   // ----- Usuários e autenticação -----
   cadastrarUsuario: () => `${API_URL}/api/usuarios/cadastrar`,
   login: () => `${API_URL}/api/usuarios/login`,
+  // Apaga o cookie do token. Só o servidor consegue: ele é httpOnly
+  logout: () => `${API_URL}/api/usuarios/logout`,
 
   /* ----- Coletas -----
      Nenhuma destas leva id de quem está agindo: o back-end tira do token.

@@ -194,8 +194,23 @@ const Header = () => {
     }
   }, [usuarioLogado, location.pathname, navigate, linkDoPainel]);
 
-  /** Encerra a sessão e devolve o usuário para a página inicial. */
-  const handleLogout = () => {
+  /**
+   * Encerra a sessão e devolve o usuário para a página inicial.
+   *
+   * Pede ao back-end para apagar o cookie do token antes de limpar a tela.
+   * Antes só o localStorage era apagado: a tela mostrava "deslogado", mas o
+   * cookie continuava valendo, e quem usasse o navegador depois seguia
+   * autenticado na API.
+   */
+  const handleLogout = async () => {
+    try {
+      await requisitar(rotas.logout(), { metodo: "POST" });
+    } catch (falha) {
+      // Sem resposta do servidor o cookie fica, mas a tela sai mesmo assim:
+      // prender a pessoa logada seria pior. Ele vence sozinho em 8 horas.
+      console.error("Não foi possível encerrar a sessão no servidor:", falha);
+    }
+
     encerrarSessao();
     setUsuarioLogado(null);
     setTemColetaAtiva(false);
