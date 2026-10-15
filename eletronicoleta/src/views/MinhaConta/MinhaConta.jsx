@@ -19,6 +19,13 @@ const ITENS_DO_MENU = [
   { chave: "enderecos", rotulo: "Meus Endereços", icone: "fas fa-map-marker-alt" },
   { chave: "historico", rotulo: "Histórico de Coletas", icone: "fas fa-table" },
   { chave: "cupons", rotulo: "Meus Cupons", icone: "fas fa-ticket-alt" },
+  // O mapa dos pontos de entrega: antes só se chegava nele digitando a URL
+  {
+    chave: "pontos",
+    rotulo: "Pontos de Entrega",
+    icone: "fas fa-map-location-dot",
+    rota: "/mapa-cooperativa",
+  },
   {
     chave: "solicitar",
     rotulo: "Solicitar Coleta",

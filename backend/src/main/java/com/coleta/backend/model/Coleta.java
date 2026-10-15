@@ -6,7 +6,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -21,7 +24,22 @@ public class Coleta {
     private String telefone;
     private String tipoResiduo;
     private String descricao;
-    private String status; // PENDENTE, EM ANDAMENTO, COLETADO
+    // A etapa em que a coleta está. Gravada pelo código ("EM ANDAMENTO"), veja
+    // StatusColeta e StatusColetaConverter
+    private StatusColeta status;
+
+    // Quando cada etapa começou, para o morador acompanhar a linha do tempo.
+    // Coletas de antes destes campos ficam com eles nulos.
+    private Instant solicitadaEm;
+    private Instant atribuidaEm;
+    private Instant coletadaEm;
+    private Instant triagemIniciadaEm;
+    private Instant destinadaEm;
+
+    // Resultado da triagem, preenchido pela cooperativa ao concluir
+    @Enumerated(EnumType.STRING)
+    private DestinoColeta destino;
+    private Double pesoKg;
 
     // CAMPOS DE COORDENADAS
     private Double latitude;
@@ -89,8 +107,24 @@ public class Coleta {
     public Cooperativa getCooperativa() { return cooperativa; }
     public void setCooperativa(Cooperativa cooperativa) { this.cooperativa = cooperativa; }
     
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public StatusColeta getStatus() { return status; }
+    public void setStatus(StatusColeta status) { this.status = status; }
+
+    public Instant getSolicitadaEm() { return solicitadaEm; }
+    public void setSolicitadaEm(Instant solicitadaEm) { this.solicitadaEm = solicitadaEm; }
+    public Instant getAtribuidaEm() { return atribuidaEm; }
+    public void setAtribuidaEm(Instant atribuidaEm) { this.atribuidaEm = atribuidaEm; }
+    public Instant getColetadaEm() { return coletadaEm; }
+    public void setColetadaEm(Instant coletadaEm) { this.coletadaEm = coletadaEm; }
+    public Instant getTriagemIniciadaEm() { return triagemIniciadaEm; }
+    public void setTriagemIniciadaEm(Instant triagemIniciadaEm) { this.triagemIniciadaEm = triagemIniciadaEm; }
+    public Instant getDestinadaEm() { return destinadaEm; }
+    public void setDestinadaEm(Instant destinadaEm) { this.destinadaEm = destinadaEm; }
+
+    public DestinoColeta getDestino() { return destino; }
+    public void setDestino(DestinoColeta destino) { this.destino = destino; }
+    public Double getPesoKg() { return pesoKg; }
+    public void setPesoKg(Double pesoKg) { this.pesoKg = pesoKg; }
     
     public String getTipoResiduo() { return tipoResiduo; }
     public void setTipoResiduo(String tipoResiduo) { this.tipoResiduo = tipoResiduo; }

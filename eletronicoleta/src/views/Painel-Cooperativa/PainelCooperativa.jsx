@@ -1,15 +1,18 @@
 import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import Swal from "sweetalert2";
 
 import MenuLateral from "../../components/MenuLateral/MenuLateral";
 import MapaOperacional from "../Mapa-cooperativa/MapaCooperativa";
 import FilaColetas from "./Filacoleta";
 import { ColetasRecusadas, MuralDeColetas } from "./MuralColetas";
-import { ListaColetores, ListaConteineres } from "./ListasTabelas";
+import { ListaColetores } from "./ListasTabelas";
+import { ListaPontosDeEntrega } from "./PontosDeEntrega";
 import { requisitar, rotas } from "../../services/api";
 import { lerUsuarioLogado } from "../../services/autenticacao";
 import { formatarAgendamento } from "../../services/agendamento";
+import { DESTINOS, STATUS } from "../../constants/statusColeta";
 
 /** Seções do painel, exibidas no menu lateral. */
 const ITENS_DO_MENU = [
@@ -20,13 +23,13 @@ const ITENS_DO_MENU = [
 /** De quanto em quanto tempo a fila de coletas é recarregada. */
 const INTERVALO_DE_ATUALIZACAO_MS = 10_000;
 
-/**
- * Traduz o status técnico do back-end para o rótulo exibido na fila.
- * O back-end guarda o status como texto livre, daí a tradução aqui.
- */
+/** Traduz a etapa que o back-end manda para o rótulo exibido na fila. */
 const ROTULO_DO_STATUS = {
-  PENDENTE: "Pendente",
-  COLETADO: "Concluída",
+  [STATUS.PENDENTE]: "Pendente",
+  [STATUS.EM_ANDAMENTO]: "Em andamento",
+  [STATUS.COLETADO]: "Recolhida",
+  [STATUS.EM_TRIAGEM]: "Em triagem",
+  [STATUS.DESTINADO]: "Destinada",
 };
 
 /**
@@ -46,7 +49,10 @@ const formatarColeta = (coleta) => ({
   // cortava "Médio" em "M".
   porte: coleta.descricao?.match(/porte ([^\s.]+)/)?.[1] || "Pequeno",
   agendamento: formatarAgendamento(coleta) ?? "Não informado",
-  status: ROTULO_DO_STATUS[coleta.status] ?? "Em andamento",
+  status: ROTULO_DO_STATUS[coleta.status] ?? coleta.status,
+  // A etapa como o back-end manda: é ela que decide a ação da fila
+  codigoStatus: coleta.status,
+  destino: coleta.destino,
   coletorAtribuido: coleta.coletor?.nome ?? null,
   // Ids das fotos do material, para as miniaturas
   fotos: coleta.fotos ?? [],
@@ -198,6 +204,61 @@ const PainelCooperativa = () => {
     }
   };
 
+  /** O material chegou na cooperativa: começa a separar. */
+  const handleIniciarTriagem = async (id) => {
+    try {
+      await requisitar(rotas.iniciarTriagem(id), { metodo: "PUT" });
+      toast.success(`Coleta #${id} em triagem.`);
+      buscarColetas();
+    } catch (erro) {
+      toast.error(erro.message || "Não foi possível iniciar a triagem.");
+    }
+  };
+
+  /**
+   * Fim da triagem: pergunta o destino (obrigatório) e o peso (opcional).
+   * O morador vê os dois no fim da linha do tempo da coleta.
+   */
+  const handleConcluirTriagem = async (id) => {
+    /* As opções vêm de constants/statusColeta.js, texto fixo do próprio
+       código: podem ir direto no HTML do formulário. */
+    const opcoes = DESTINOS.map((d) => `<option value="${d.valor}">${d.rotulo}</option>`).join("");
+
+    const { value: dados } = await Swal.fire({
+      title: `Concluir triagem da coleta #${id}`,
+      html: `
+        <label for="destino-triagem" style="display:block;text-align:left;font-size:14px;font-weight:600;margin:8px 0 4px">
+          Destino do material
+        </label>
+        <select id="destino-triagem" class="swal2-select" style="display:block;width:100%;margin:0">${opcoes}</select>
+        <label for="peso-triagem" style="display:block;text-align:left;font-size:14px;font-weight:600;margin:16px 0 4px">
+          Peso em kg (opcional)
+        </label>
+        <input id="peso-triagem" type="number" min="0.1" step="0.1" class="swal2-input" style="display:block;width:100%;margin:0" />`,
+      showCancelButton: true,
+      confirmButtonText: "Concluir",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#438e44",
+      focusConfirm: false,
+      preConfirm: () => {
+        const peso = document.getElementById("peso-triagem").value;
+        return {
+          destino: document.getElementById("destino-triagem").value,
+          pesoKg: peso ? Number(peso) : null,
+        };
+      },
+    });
+    if (!dados) return;
+
+    try {
+      await requisitar(rotas.concluirTriagem(id), { metodo: "PUT", corpo: dados });
+      toast.success(`Coleta #${id} destinada.`);
+      buscarColetas();
+    } catch (erro) {
+      toast.error(erro.message || "Não foi possível concluir a triagem.");
+    }
+  };
+
   /** Exclui a coleta e a remove da tabela sem esperar a próxima atualização. */
   const handleExcluirColeta = async (id) => {
     try {
@@ -277,6 +338,8 @@ const PainelCooperativa = () => {
                       ref={refDaFila}
                       coletas={coletas}
                       onFinalizar={handleFinalizarColeta}
+                      onIniciarTriagem={handleIniciarTriagem}
+                      onConcluirTriagem={handleConcluirTriagem}
                       onExcluir={handleExcluirColeta}
                       onSelectColeta={iniciarAtribuicao}
                     />
@@ -292,7 +355,7 @@ const PainelCooperativa = () => {
                   onCancelar={() => setColetaParaAtribuir(null)}
                 />
 
-                <ListaConteineres />
+                <ListaPontosDeEntrega />
               </div>
             </div>
           </>

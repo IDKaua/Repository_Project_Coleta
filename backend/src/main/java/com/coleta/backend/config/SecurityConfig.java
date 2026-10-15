@@ -137,6 +137,7 @@ public class SecurityConfig {
                         "/api/coletas/aceitar/**",
                         "/api/coletas/recusar/**",
                         "/api/coletas/atribuir/**",
+                        "/api/coletas/triagem/**",
                         "/api/coletas/excluir/**").hasRole("COOPERATIVA")
 
                 // Só o morador pede coleta e junta pontos

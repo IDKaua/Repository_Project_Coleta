@@ -11,19 +11,11 @@ import {
   CARTAO_PAINEL,
   CELULA,
   CELULA_CABECALHO,
-  COR_DO_NIVEL,
   CORES_DA_ETIQUETA,
   ETIQUETA,
   TABELA,
   TITULO_CARTAO,
 } from "./estilos";
-
-/* Contêineres exibidos na terceira lista.
-   ATENÇÃO: dado fixo — o back-end não tem entidade de contêiner ainda. */
-const CONTEINERES_DE_EXEMPLO = [
-  { id: 1, local: "Rua das Flores, 120 — Maceió", capacidade: "500 kg", nivel: "Médio" },
-  { id: 2, local: "Av. Fernandes Lima, 340 — Maceió", capacidade: "1000 kg", nivel: "Cheio" },
-];
 
 /** Situação do coletor → cor da etiqueta. */
 const COR_DO_STATUS = {
@@ -386,51 +378,3 @@ export const ListaColetores = forwardRef(
 );
 
 ListaColetores.displayName = "ListaColetores";
-
-/**
- * Lista dos contêineres de coleta espalhados pela cidade, com o nível de
- * enchimento de cada um.
- */
-export const ListaConteineres = () => (
-  <section className={CARTAO_PAINEL}>
-    <div className={CABECALHO_CARTAO}>
-      <i className="fas fa-box text-base text-eco-600"></i>
-      <h3 className={TITULO_CARTAO}>Lista de contêineres cadastrados</h3>
-
-      <button type="button" className={BOTAO_NOVO}>
-        <i className="fas fa-plus"></i> Novo Contêiner
-      </button>
-    </div>
-
-    <div className="overflow-x-auto">
-      <table className={TABELA}>
-        <thead>
-          <tr>
-            {["Localização", "Capacidade", "Nível"].map((coluna) => (
-              <th key={coluna} className={CELULA_CABECALHO}>
-                {coluna}
-              </th>
-            ))}
-          </tr>
-        </thead>
-
-        <tbody>
-          {CONTEINERES_DE_EXEMPLO.map((conteiner) => (
-            <tr key={conteiner.id} className="hover:bg-[#f9fafb]">
-              {/* data-rotulo: o nome da coluna no cartão do celular */}
-              <td className={CELULA} data-rotulo="Localização">{conteiner.local}</td>
-              <td className={CELULA} data-rotulo="Capacidade">{conteiner.capacidade}</td>
-              <td className={CELULA} data-rotulo="Nível">
-                <span
-                  className={`${ETIQUETA} ${COR_DO_NIVEL[conteiner.nivel.toLowerCase()] ?? CORES_DA_ETIQUETA.verde}`}
-                >
-                  {conteiner.nivel}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </section>
-);

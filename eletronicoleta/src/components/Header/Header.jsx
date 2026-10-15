@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
 import { requisitar, rotas, urlDaFotoDePerfil } from "../../services/api";
+import { ehAtiva } from "../../constants/statusColeta";
 import {
   EVENTOS,
   encerrarSessao,
@@ -90,7 +91,7 @@ const Header = () => {
       if (!Array.isArray(coletas)) return;
 
       const coletaAtiva = coletas.find(
-        (coleta) => coleta.morador?.id === usuario.id && coleta.status !== "COLETADO"
+        (coleta) => coleta.morador?.id === usuario.id && ehAtiva(coleta.status)
       );
 
       setTemColetaAtiva(Boolean(coletaAtiva));

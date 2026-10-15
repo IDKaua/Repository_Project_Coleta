@@ -1,6 +1,7 @@
 package com.coleta.backend.controller;
 
 import com.coleta.backend.dto.ColetaResponse;
+import com.coleta.backend.dto.ConcluirTriagemRequest;
 import com.coleta.backend.dto.SolicitarColetaRequest;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.FotoColeta;
@@ -160,6 +161,21 @@ public class ColetaController {
                                              @PathVariable Long coletaId) {
         coletaService.finalizar(coletaId, eu.id());
         return ResponseEntity.ok("Sucesso! Coleta finalizada. O morador foi destravado!");
+    }
+
+    // ----- Triagem: só a cooperativa dona, pelo SecurityConfig e pelo ColetaService -----
+
+    @PutMapping("/triagem/{coletaId}/iniciar")
+    public ColetaResponse iniciarTriagem(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                         @PathVariable Long coletaId) {
+        return resumir(coletaService.iniciarTriagem(coletaId, eu.id()));
+    }
+
+    @PutMapping("/triagem/{coletaId}/concluir")
+    public ColetaResponse concluirTriagem(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                          @PathVariable Long coletaId,
+                                          @Valid @RequestBody ConcluirTriagemRequest dados) {
+        return resumir(coletaService.concluirTriagem(coletaId, eu.id(), dados.destino(), dados.pesoKg()));
     }
 
     @DeleteMapping("/excluir/{coletaId}")

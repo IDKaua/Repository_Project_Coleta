@@ -76,6 +76,13 @@ export const rotas = {
   // Saldo e extrato de pontos do morador logado
   pontos: () => `${API_URL}/api/pontos`,
 
+  /* ----- Mapa e pontos de entrega -----
+     O mapa traz os pontos de todas as cooperativas e, só para a cooperativa,
+     os caminhões dela. O cadastro de pontos é só da cooperativa dona. */
+  mapa: () => `${API_URL}/api/mapa`,
+  pontosDeEntrega: () => `${API_URL}/api/cooperativas/pontos-entrega`,
+  pontoDeEntrega: (pontoId) => `${API_URL}/api/cooperativas/pontos-entrega/${pontoId}`,
+
   /* ----- Loja -----
      A vitrine é pública; trocar e ver os próprios cupons exige ser morador. */
   cuponsDaLoja: () => `${API_URL}/api/loja/cupons`,
@@ -90,6 +97,9 @@ export const rotas = {
     `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,
   finalizarColeta: (coletaId) => `${API_URL}/api/coletas/finalizar/${coletaId}`,
   excluirColeta: (coletaId) => `${API_URL}/api/coletas/excluir/${coletaId}`,
+  // Triagem, feita pela cooperativa depois que a coleta foi recolhida
+  iniciarTriagem: (coletaId) => `${API_URL}/api/coletas/triagem/${coletaId}/iniciar`,
+  concluirTriagem: (coletaId) => `${API_URL}/api/coletas/triagem/${coletaId}/concluir`,
 
   // ----- Mural de coletas (a cooperativa aceita ou recusa) -----
   coletasDisponiveis: () => `${API_URL}/api/coletas/disponiveis`,

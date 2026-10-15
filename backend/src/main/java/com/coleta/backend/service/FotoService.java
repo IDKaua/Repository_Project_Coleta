@@ -5,6 +5,7 @@ import com.coleta.backend.exception.ResourceNotFoundException;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.FotoColeta;
 import com.coleta.backend.model.FotoPerfil;
+import com.coleta.backend.model.StatusColeta;
 import com.coleta.backend.model.Usuario;
 import com.coleta.backend.repository.ColetaRepository;
 import com.coleta.backend.repository.FotoColetaRepository;
@@ -59,7 +60,7 @@ public class FotoService {
             throw new BusinessRuleException("Esta coleta não é sua.");
         }
 
-        if (coleta.getCooperativa() != null || !"PENDENTE".equals(coleta.getStatus())) {
+        if (coleta.getCooperativa() != null || coleta.getStatus() != StatusColeta.PENDENTE) {
             throw new BusinessRuleException("Esta coleta já foi aceita: não dá mais para anexar fotos.");
         }
 

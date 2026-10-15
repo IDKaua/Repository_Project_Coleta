@@ -3,6 +3,7 @@ package com.coleta.backend.service;
 import com.coleta.backend.dto.ExtratoPontosResponse;
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.LancamentoPontos;
+import com.coleta.backend.model.StatusColeta;
 import com.coleta.backend.repository.ColetaRepository;
 import com.coleta.backend.repository.CupomResgatadoRepository;
 import com.coleta.backend.repository.LancamentoPontosRepository;
@@ -50,7 +51,7 @@ public class PontosService {
      * em seguida para ganhar pontos sem coleta nenhuma. */
     @Transactional
     public void creditar(Coleta coleta) {
-        if (!"COLETADO".equals(coleta.getStatus())) return;
+        if (coleta.getStatus() == null || !coleta.getStatus().jaColetada()) return;
         if (coleta.getCooperativa() == null || coleta.getMorador() == null) return;
         if (lancamentoRepository.existsByColetaId(coleta.getId())) return;
 
@@ -84,7 +85,7 @@ public class PontosService {
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void creditarColetasAntigas() {
-        coletaRepository.buscarConcluidasSemPontos().forEach(this::creditar);
+        coletaRepository.buscarConcluidasSemPontos(StatusColeta.JA_COLETADOS).forEach(this::creditar);
     }
 
     static int pontosPelaQuantidade(int quantidade) {

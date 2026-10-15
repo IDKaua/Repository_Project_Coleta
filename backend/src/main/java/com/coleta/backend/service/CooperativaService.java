@@ -4,6 +4,7 @@ import com.coleta.backend.exception.ResourceNotFoundException;
 import com.coleta.backend.exception.BusinessRuleException;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Cooperativa;
+import com.coleta.backend.model.StatusColeta;
 import com.coleta.backend.model.Usuario;
 import com.coleta.backend.repository.ColetaRepository;
 import com.coleta.backend.repository.ColetorRepository;
@@ -124,7 +125,7 @@ public class CooperativaService {
 
         /* Se ele está com coleta em andamento, o morador fica esperando alguém
            que saiu da equipe. Finalizar ou reatribuir vem antes. */
-        if (!coletaRepository.findByColetorIdAndStatusNot(coletorId, "COLETADO").isEmpty()) {
+        if (!coletaRepository.findByColetorIdAndStatusIn(coletorId, StatusColeta.ATIVOS).isEmpty()) {
             throw new BusinessRuleException(
                     "Este coletor tem coleta em andamento. Finalize ou atribua a outro antes de removê-lo.");
         }

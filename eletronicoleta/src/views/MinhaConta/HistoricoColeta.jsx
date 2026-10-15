@@ -3,14 +3,15 @@ import pontosService from "../../services/pontosService";
 import { lerUsuarioLogado } from "../../services/autenticacao";
 import { requisitar, rotas } from "../../services/api";
 import { formatarAgendamento } from "../../services/agendamento";
+import LinhaDoTempo from "../../components/LinhaDoTempo/LinhaDoTempo";
 import { CARTAO, TITULO_SECAO } from "./estilos";
 
 /**
  * Aparência de cada situação da coleta na tabela.
  *
- * O back-end guarda o status como texto livre ("PENDENTE", "EM ANDAMENTO",
- * "COLETADO"); aqui ele é traduzido para o rótulo, o ícone e as cores da
- * etiqueta. Se um status novo aparecer, cai no PENDENTE.
+ * O back-end manda uma das cinco etapas de constants/statusColeta.js; aqui ela
+ * é traduzida para o rótulo, o ícone e as cores da etiqueta. Se um status
+ * desconhecido aparecer, cai no PENDENTE.
  */
 const APARENCIA_DO_STATUS = {
   /* ATENÇÃO — única diferença visual proposital nesta tela.
@@ -30,22 +31,48 @@ const APARENCIA_DO_STATUS = {
     classes: "bg-[#fef3c7] text-[#92400e]",
   },
   COLETADO: {
-    rotulo: "Entregue",
+    rotulo: "Coletada",
     icone: "fas fa-check-circle",
     classes: "bg-[#d1fae5] text-[#065f46]",
+  },
+  "EM TRIAGEM": {
+    rotulo: "Em triagem",
+    icone: "fas fa-filter",
+    classes: "bg-[#e0f2fe] text-[#075985]",
+  },
+  DESTINADO: {
+    rotulo: "Destinada",
+    icone: "fas fa-recycle",
+    classes: "bg-eco-600 text-white",
   },
 };
 
 /* Cabeçalho e células compartilham o alinhamento por coluna: as duas do meio
-   centralizadas e a de pontos à direita. */
-const ALINHAMENTO_POR_COLUNA = ["text-left", "text-center", "text-center", "text-right"];
+   centralizadas e a de pontos e do botão à direita. */
+const ALINHAMENTO_POR_COLUNA = ["text-left", "text-center", "text-center", "text-right", "text-right"];
 
 const COLUNAS = [
   { titulo: "Data", icone: "fas fa-sort-down" },
   { titulo: "Itens" },
   { titulo: "Status", icone: "fas fa-sort" },
   { titulo: "Pontos" },
+  // Botão que abre a linha do tempo da coleta
+  { titulo: "" },
 ];
+
+/** Botão que abre e fecha a linha do tempo de uma coleta. */
+const BotaoEtapas = ({ aberta, aoClicar }) => (
+  <button
+    type="button"
+    onClick={aoClicar}
+    aria-expanded={aberta}
+    className="cursor-pointer whitespace-nowrap rounded-lg border border-[#d1d5db] bg-white px-2.5 py-1
+               text-xs font-semibold text-[#374151] transition-colors duration-200
+               hover:border-eco-600 hover:text-eco-600"
+  >
+    {aberta ? "Ocultar etapas" : "Ver etapas"}
+  </button>
+);
 
 /**
  * Painel "Histórico de Coletas": lista todas as coletas já solicitadas pelo
@@ -54,6 +81,10 @@ const COLUNAS = [
 const HistoricoColetas = () => {
   const [historico, setHistorico] = useState([]);
   const [carregando, setCarregando] = useState(true);
+  // A coleta com a linha do tempo aberta (uma por vez)
+  const [aberta, setAberta] = useState(null);
+
+  const alternarEtapas = (id) => setAberta((atual) => (atual === id ? null : id));
 
   const idDoUsuario = lerUsuarioLogado()?.id;
 
@@ -92,6 +123,8 @@ const HistoricoColetas = () => {
               itens: coleta.tipoResiduo || "Resíduos",
               aparencia,
               pontos: `${pontos > 0 ? "+" : ""}${pontos} PTS`,
+              // A coleta inteira, para a linha do tempo (etapas e destino)
+              coleta,
             };
           })
           .reverse();
@@ -143,6 +176,16 @@ const HistoricoColetas = () => {
                   <i className={linha.aparencia.icone}></i> {linha.aparencia.rotulo}
                 </span>
               </div>
+
+              <div className="mt-2.5 flex justify-end">
+                <BotaoEtapas aberta={aberta === linha.id} aoClicar={() => alternarEtapas(linha.id)} />
+              </div>
+
+              {aberta === linha.id && (
+                <div className="mt-3 border-t border-[#f0f0f0] pt-3">
+                  <LinhaDoTempo coleta={linha.coleta} />
+                </div>
+              )}
             </li>
           ))
         )}
@@ -171,12 +214,13 @@ const HistoricoColetas = () => {
               : historico.length === 0
               ? linhaDeAviso("Nenhuma coleta encontrada.")
               : historico.map((linha) => (
-                  <tr key={linha.id} className="hover:bg-[#f9fafb]">
+                  <React.Fragment key={linha.id}>
+                  <tr className="hover:bg-[#f9fafb]">
                     <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-left text-[#374151]">
                       {linha.data}
                     </td>
                     <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-center text-[#374151]">
-                      | {linha.itens}
+                      {linha.itens}
                     </td>
                     <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-center">
                       <span
@@ -188,7 +232,20 @@ const HistoricoColetas = () => {
                     <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-right font-bold text-eco-600">
                       {linha.pontos}
                     </td>
+                    <td className="border-b border-[#f3f4f6] px-3.5 py-[11px] text-right">
+                      <BotaoEtapas aberta={aberta === linha.id} aoClicar={() => alternarEtapas(linha.id)} />
+                    </td>
                   </tr>
+
+                  {/* A linha do tempo abre logo abaixo da coleta */}
+                  {aberta === linha.id && (
+                    <tr>
+                      <td colSpan={COLUNAS.length} className="border-b border-[#f3f4f6] bg-[#fafafa] px-6 py-4">
+                        <LinhaDoTempo coleta={linha.coleta} />
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 ))}
           </tbody>
         </table>

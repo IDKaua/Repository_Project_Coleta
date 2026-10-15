@@ -114,7 +114,7 @@ const MapaMundi = ({ items, selected, onSelect }) => {
                       {item.label}
                     </strong><br />
                     {item.tipo === "coleta"
-                      ? `Motorista: ${item.motorista}`
+                      ? `Coletor: ${item.motorista}`
                       : `Ocupação: ${item.ocupacao}`}
                   </div>
                 </Popup>

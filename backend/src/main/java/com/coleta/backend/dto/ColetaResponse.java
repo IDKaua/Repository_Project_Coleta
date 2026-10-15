@@ -4,6 +4,7 @@ import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Usuario;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -30,11 +31,21 @@ public record ColetaResponse(
         Double longitude,
         LocalDate dataAgendamento,
         LocalTime horaAgendamento,
+        // Quando cada etapa começou; nulo enquanto ela não chegou
+        Etapas etapas,
+        // Resultado da triagem: só existem a partir de DESTINADO
+        String destino,
+        Double pesoKg,
         MoradorResumo morador,
         ColetorResumo coletor,
         // Só os ids: cada foto se busca em /api/coletas/{id}/fotos/{fotoId}
         List<Long> fotos
 ) {
+
+    // A linha do tempo da coleta, na ordem do StatusColeta
+    public record Etapas(Instant solicitadaEm, Instant atribuidaEm, Instant coletadaEm,
+                         Instant triagemIniciadaEm, Instant destinadaEm) {
+    }
 
     // Do morador, só o que o coletor e a cooperativa precisam para atender
     public record MoradorResumo(Long id, String nome, String telefone, String tipoUsuario) {
@@ -55,11 +66,19 @@ public record ColetaResponse(
                 coleta.getTipoResiduo(),
                 coleta.getDescricao(),
                 coleta.getQuantidade(),
-                coleta.getStatus(),
+                coleta.getStatus() == null ? null : coleta.getStatus().codigo(),
                 coleta.getLatitude(),
                 coleta.getLongitude(),
                 coleta.getDataAgendamento(),
                 coleta.getHoraAgendamento(),
+                new Etapas(
+                        coleta.getSolicitadaEm(),
+                        coleta.getAtribuidaEm(),
+                        coleta.getColetadaEm(),
+                        coleta.getTriagemIniciadaEm(),
+                        coleta.getDestinadaEm()),
+                coleta.getDestino() == null ? null : coleta.getDestino().rotulo(),
+                coleta.getPesoKg(),
                 resumir(coleta.getMorador()),
                 resumir(coleta.getColetor()),
                 fotos);

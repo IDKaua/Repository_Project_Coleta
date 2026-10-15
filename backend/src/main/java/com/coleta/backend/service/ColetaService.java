@@ -7,6 +7,8 @@ import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.ColetaRecusada;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Cooperativa;
+import com.coleta.backend.model.DestinoColeta;
+import com.coleta.backend.model.StatusColeta;
 import com.coleta.backend.model.Usuario;
 import com.coleta.backend.repository.ColetaRepository;
 import com.coleta.backend.repository.ColetaRecusadaRepository;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -59,7 +62,8 @@ public class ColetaService {
                 .orElseThrow(() -> new ResourceNotFoundException("Erro: Morador não encontrado!"));
 
         // A trava de segurança! Um morador por vez, senão ele enche a fila da cooperativa.
-        if (coletaRepository.existsByMoradorAndStatusNot(morador, "COLETADO")) {
+        // Só conta a que ainda espera o caminhão: em triagem já não prende o morador
+        if (coletaRepository.existsByMoradorAndStatusIn(morador, StatusColeta.ATIVOS)) {
             throw new BusinessRuleException(
                     "Erro: Você já possui uma coleta em andamento. Aguarde a finalização para solicitar outra.");
         }
@@ -85,7 +89,8 @@ public class ColetaService {
         coleta.setHoraAgendamento(dados.horaAgendamento());
 
         coleta.setMorador(morador);
-        coleta.setStatus("PENDENTE");
+        coleta.setStatus(StatusColeta.PENDENTE);
+        coleta.setSolicitadaEm(Instant.now());
 
         return coletaRepository.save(coleta);
     }
@@ -94,13 +99,19 @@ public class ColetaService {
         Coleta coleta = buscar(coletaId);
         exigirQueSejaDona(coleta, cooperativaId);
 
+        // Trocar o coletor de uma coleta a caminho vale; de uma já recolhida, não
+        if (!coleta.getStatus().ativa()) {
+            throw new BusinessRuleException("Esta coleta já foi recolhida.");
+        }
+
         // Antes, se o id não existisse, a gente criava um coletor fictício aqui para os testes.
         // Isso acabou criando gente de verdade no banco, com CPF e senha que estão no código!
         Coletor coletor = coletorRepository.findById(coletorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Erro: Coletor " + coletorId + " não encontrado!"));
 
         coleta.setColetor(coletor);
-        coleta.setStatus("EM ANDAMENTO");
+        coleta.setStatus(StatusColeta.EM_ANDAMENTO);
+        coleta.setAtribuidaEm(Instant.now());
 
         return coletaRepository.save(coleta);
     }
@@ -123,10 +134,48 @@ public class ColetaService {
             throw new BusinessRuleException("Esta coleta não é sua.");
         }
 
-        coleta.setStatus("COLETADO");
+        /* Já recolhida: não faz nada. O coletor e o morador costumam confirmar
+           os dois, e a segunda confirmação não pode puxar de volta para
+           COLETADO uma coleta que a cooperativa já levou para a triagem. */
+        if (!coleta.getStatus().ativa()) return;
+
+        coleta.setStatus(StatusColeta.COLETADO);
+        coleta.setColetadaEm(Instant.now());
         coletaRepository.save(coleta);
 
         pontosService.creditar(coleta);
+    }
+
+    /* Triagem: a cooperativa recebeu o material e começou a separar.
+     * Só a cooperativa dona, e só de uma coleta já recolhida. */
+    public Coleta iniciarTriagem(Long coletaId, Long cooperativaId) {
+        Coleta coleta = buscar(coletaId);
+        exigirQueSejaDona(coleta, cooperativaId);
+
+        if (coleta.getStatus() != StatusColeta.COLETADO) {
+            throw new BusinessRuleException("Só dá para iniciar a triagem de uma coleta já recolhida.");
+        }
+
+        coleta.setStatus(StatusColeta.EM_TRIAGEM);
+        coleta.setTriagemIniciadaEm(Instant.now());
+        return coletaRepository.save(coleta);
+    }
+
+    /* Fim da triagem: o material foi encaminhado. O destino é obrigatório, é
+     * o que o morador vê no fim da linha do tempo; o peso é opcional. */
+    public Coleta concluirTriagem(Long coletaId, Long cooperativaId, DestinoColeta destino, Double pesoKg) {
+        Coleta coleta = buscar(coletaId);
+        exigirQueSejaDona(coleta, cooperativaId);
+
+        if (coleta.getStatus() != StatusColeta.EM_TRIAGEM) {
+            throw new BusinessRuleException("Esta coleta não está em triagem.");
+        }
+
+        coleta.setStatus(StatusColeta.DESTINADO);
+        coleta.setDestino(destino);
+        coleta.setPesoKg(pesoKg);
+        coleta.setDestinadaEm(Instant.now());
+        return coletaRepository.save(coleta);
     }
 
     public List<Coleta> listarDoMorador(Long moradorId) {
@@ -203,9 +252,9 @@ public class ColetaService {
                 .ifPresent(coletaRecusadaRepository::delete);
     }
 
-    // As que o coletor ainda precisa atender, ou seja, tudo que não está COLETADO
+    // As que o coletor ainda precisa atender: as que estão PENDENTE ou EM ANDAMENTO
     public List<Coleta> listarAtivasDoColetor(Long coletorId) {
-        return coletaRepository.findByColetorIdAndStatusNot(coletorId, "COLETADO");
+        return coletaRepository.findByColetorIdAndStatusIn(coletorId, StatusColeta.ATIVOS);
     }
 
     @Transactional

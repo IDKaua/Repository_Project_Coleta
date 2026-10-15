@@ -14,11 +14,23 @@ const LinhaDaFicha = ({ rotulo, valor, classesDoValor = "text-[#374151]" }) => (
 /** Acima deste percentual de ocupação, o contêiner é destacado em vermelho. */
 const OCUPACAO_CRITICA = 80;
 
+/** "15:42", ou "14/10 15:42" se não for de hoje. */
+const formatarHorario = (instante) => {
+  if (!instante) return "—";
+  const momento = new Date(instante);
+  const hora = momento.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const ehHoje = momento.toDateString() === new Date().toDateString();
+  return ehHoje
+    ? hora
+    : `${momento.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${hora}`;
+};
+
 /**
  * Painel lateral com a ficha do item selecionado no mapa.
  *
- * Mostra dados diferentes conforme o tipo: um caminhão em rota traz motorista,
- * veículo e horário de início; um ponto de entrega traz capacidade e ocupação.
+ * Mostra dados diferentes conforme o tipo: um caminhão em rota traz o coletor,
+ * a placa e a hora da última posição; um ponto de entrega traz capacidade,
+ * ocupação e a cooperativa responsável.
  *
  * @param {object|null} selected Item escolhido no mapa, ou null.
  */
@@ -31,7 +43,7 @@ const MapaDetalhes = ({ selected }) => (
     {selected ? (
       <>
         <span className="inline-block w-fit rounded-[20px] bg-[#d1fae5] px-2.5 py-[3px] text-[0.7rem] font-bold uppercase tracking-[1px] text-[#2d6a2d]">
-          {selected.tipo === "coleta" ? "Caminhão" : "Ponto de Coleta"}
+          {selected.tipo === "coleta" ? "Caminhão" : "Ponto de entrega"}
         </span>
 
         <p className="text-[0.88rem] font-bold leading-[1.3] text-carvao-900">
@@ -49,20 +61,20 @@ const MapaDetalhes = ({ selected }) => (
 
         {selected.tipo === "coleta" ? (
           <ul className="flex list-none flex-col gap-2">
-            <LinhaDaFicha rotulo="Motorista" valor={selected.motorista} />
+            <LinhaDaFicha rotulo="Coletor" valor={selected.motorista} />
             <LinhaDaFicha rotulo="Veículo" valor={selected.veiculo} />
             <LinhaDaFicha
               rotulo="Status"
-              valor={selected.status}
+              valor="Em rota"
               classesDoValor="text-[#2d6a2d]"
             />
-            <LinhaDaFicha rotulo="Início da Rota" valor={selected.inicio} />
+            <LinhaDaFicha rotulo="Última posição" valor={formatarHorario(selected.posicaoEm)} />
           </ul>
         ) : (
           <ul className="flex list-none flex-col gap-2">
             <LinhaDaFicha rotulo="Capacidade" valor={selected.capacidade} />
             <LinhaDaFicha
-              rotulo="Nível de Carga"
+              rotulo="Ocupação"
               valor={selected.ocupacao}
               /* Contêiner acima de 80% cheio aparece em vermelho, para a
                  cooperativa priorizar a coleta dele. */
@@ -72,7 +84,8 @@ const MapaDetalhes = ({ selected }) => (
                   : "text-[#374151]"
               }
             />
-            <LinhaDaFicha rotulo="Última Visita" valor={selected.ultimaColeta} />
+            <LinhaDaFicha rotulo="Atualizado" valor={formatarHorario(selected.atualizadoEm)} />
+            <LinhaDaFicha rotulo="Cooperativa" valor={selected.cooperativa} />
           </ul>
         )}
       </>

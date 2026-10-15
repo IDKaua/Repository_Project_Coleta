@@ -1,5 +1,6 @@
 import React, { forwardRef } from "react";
 import FotosDaColeta from "../../components/FotosDaColeta/FotosDaColeta";
+import { STATUS } from "../../constants/statusColeta";
 import {
   BOTAO_EXCLUIR,
   BOTAO_NOVO,
@@ -27,20 +28,66 @@ const COLUNAS = [
 
 /**
  * Lista das coletas solicitadas pelos moradores, com a ação disponível para
- * cada uma conforme o estágio em que está:
+ * cada uma conforme a etapa em que está:
  *
  *   Pendente      -> botão para atribuir um coletor
  *   Em andamento  -> aviso de que já existe coletor a caminho
- *   Concluída     -> etiqueta verde, sem ação
+ *   Recolhida     -> botão para iniciar a triagem
+ *   Em triagem    -> botão para concluir (pede destino e peso)
+ *   Destinada     -> etiqueta verde com o destino, sem ação
  *
  * Recebe uma ref porque o painel rola até esta lista depois de atribuir um
  * coletor, para a cooperativa ver o resultado da ação.
  *
- * @param {Array}    coletas        Coletas já formatadas pelo painel.
- * @param {Function} onSelectColeta Inicia a atribuição de coletor.
- * @param {Function} onExcluir      Exclui a coleta.
+ * @param {Array}    coletas           Coletas já formatadas pelo painel.
+ * @param {Function} onSelectColeta    Inicia a atribuição de coletor.
+ * @param {Function} onIniciarTriagem  Passa a coleta recolhida para a triagem.
+ * @param {Function} onConcluirTriagem Encerra a triagem com o destino.
+ * @param {Function} onExcluir         Exclui a coleta.
  */
-const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => (
+const FilaColetas = forwardRef(({ coletas, onSelectColeta, onIniciarTriagem, onConcluirTriagem, onExcluir }, ref) => {
+  /** O botão ou a etiqueta da coluna "Ação", conforme a etapa da coleta. */
+  const acaoDaEtapa = (coleta) => {
+    switch (coleta.codigoStatus) {
+      case STATUS.PENDENTE:
+        return (
+          <button type="button" onClick={() => onSelectColeta(coleta.id)} className={BOTAO_NOVO}>
+            Atribuir Coletor
+          </button>
+        );
+
+      case STATUS.EM_ANDAMENTO:
+        return (
+          <span className="inline-block rounded-lg bg-[#fef3c7] px-3 py-2 text-center text-xs font-bold text-[#f59e0b]">
+            Coleta em Andamento
+          </span>
+        );
+
+      case STATUS.COLETADO:
+        return (
+          <button type="button" onClick={() => onIniciarTriagem(coleta.id)} className={BOTAO_NOVO}>
+            Iniciar Triagem
+          </button>
+        );
+
+      case STATUS.EM_TRIAGEM:
+        return (
+          <button type="button" onClick={() => onConcluirTriagem(coleta.id)} className={BOTAO_NOVO}>
+            Concluir Triagem
+          </button>
+        );
+
+      default:
+        return (
+          <span className={`${ETIQUETA} bg-[#2ecc71] text-white`}>
+            {coleta.status}
+            {coleta.destino ? ` · ${coleta.destino}` : ""}
+          </span>
+        );
+    }
+  };
+
+  return (
   <section className={CARTAO_PAINEL} ref={ref}>
     <div className={CABECALHO_CARTAO}>
       <i className="fas fa-truck text-base text-eco-600"></i>
@@ -88,23 +135,7 @@ const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => 
 
                 <td className={CELULA}>
                   <div className="flex items-center justify-center gap-2.5">
-                    {coleta.status === "Pendente" ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectColeta(coleta.id)}
-                        className={BOTAO_NOVO}
-                      >
-                        Atribuir Coletor
-                      </button>
-                    ) : coleta.status === "Em andamento" ? (
-                      <span className="inline-block rounded-lg bg-[#fef3c7] px-3 py-2 text-center text-xs font-bold text-[#f59e0b]">
-                        Coleta em Andamento
-                      </span>
-                    ) : (
-                      <span className={`${ETIQUETA} bg-[#2ecc71] text-white`}>
-                        {coleta.status}
-                      </span>
-                    )}
+                    {acaoDaEtapa(coleta)}
 
                     <button
                       type="button"
@@ -127,7 +158,8 @@ const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => 
       </table>
     </div>
   </section>
-));
+  );
+});
 
 FilaColetas.displayName = "FilaColetas";
 

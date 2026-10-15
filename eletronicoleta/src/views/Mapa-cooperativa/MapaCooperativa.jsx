@@ -1,53 +1,112 @@
-import React, { useState } from "react";
-import { IconRecycle } from "./Mapaicones";
+import React, { useCallback, useEffect, useState } from "react";
 import MapaMundi from "./Mapa";
 import MapaDetalhes from "./Mapadetalhes";
-import { COLETAS_EM_ROTA, PONTOS_DE_ENTREGA } from "./dadosMapa";
+import { requisitar, rotas } from "../../services/api";
 
-/** Links da barra própria desta tela (só aparece fora do painel). */
-const LINKS_DA_NAVBAR = [
-  "Inicio",
-  "Serviços",
-  "Parceiros",
-  "Funções",
-  "Campanha",
-  "Sobre Nós",
-];
+/** De quanto em quanto tempo o mapa busca as posições de novo. */
+const INTERVALO_DE_ATUALIZACAO_MS = 15_000;
+
+/* A API devolve caminhões e pontos em formatos próprios; o mapa e a ficha
+   lateral trabalham com uma lista só, de itens com `tipo`, `lat` e `lng`.
+   O id leva o tipo na frente porque os números das duas listas se repetem. */
+const caminhaoParaItem = (caminhao) => ({
+  id: `caminhao-${caminhao.coletaId}`,
+  tipo: "coleta",
+  lat: caminhao.latitude,
+  lng: caminhao.longitude,
+  label: `Coleta #${caminhao.coletaId}`,
+  motorista: caminhao.coletor ?? "Coletor",
+  veiculo: caminhao.placaVeiculo || "Placa não informada",
+  posicaoEm: caminhao.posicaoEm,
+  destino: caminhao.destino,
+});
+
+const pontoParaItem = (ponto) => ({
+  id: `ponto-${ponto.id}`,
+  tipo: "conteiner",
+  lat: ponto.latitude,
+  lng: ponto.longitude,
+  label: ponto.nome,
+  endereco: ponto.endereco,
+  capacidade: `${ponto.capacidadeKg.toLocaleString("pt-BR")} kg`,
+  ocupacao: `${ponto.ocupacao}%`,
+  atualizadoEm: ponto.atualizadoEm,
+  cooperativa: ponto.cooperativa,
+});
+
+/** Um filtro do que aparece no mapa. */
+const Filtro = ({ rotulo, marcado, aoMudar }) => (
+  <label className="flex cursor-pointer items-center gap-2 text-[0.85rem] text-[#374151]">
+    <input
+      type="checkbox"
+      checked={marcado}
+      onChange={(evento) => aoMudar(evento.target.checked)}
+      className="h-4 w-4 cursor-pointer accent-eco-600"
+    />
+    {rotulo}
+  </label>
+);
 
 /**
- * Mapa operacional da cooperativa.
+ * Mapa operacional.
  *
- * Mostra, sobre o mapa de Maceió, os caminhões em rota e os pontos de entrega
- * (PEV). Clicar num marcador abre a ficha do ativo no painel à direita.
+ * Os pontos de entrega (PEV) são os que as cooperativas cadastram no painel.
+ * Os caminhões são as coletas da cooperativa com coletor a caminho, na última
+ * posição que o GPS dele mandou. Antes tudo isso era inventado, fixo em
+ * dadosMapa.js.
  *
- * @param {boolean} embedded Verdadeiro quando exibido dentro do painel da
- *                           cooperativa — nesse caso a barra e o menu próprios
- *                           desta tela ficam de fora, para não duplicar o que
- *                           o painel já oferece.
+ * Abre em dois lugares:
+ *  - dentro do painel da cooperativa (`embedded`): caminhões e pontos;
+ *  - sozinho, em /mapa-cooperativa, para o morador: só os pontos de entrega,
+ *    para ele saber onde deixar o lixo eletrônico. O back-end nem manda os
+ *    caminhões para quem não é cooperativa.
+ *
+ * @param {boolean} embedded Verdadeiro quando exibido dentro do painel.
  */
 export default function MapaOperacional({ embedded = false }) {
-  const [mostrarColetas, setMostrarColetas] = useState(true);
-  const [mostrarConteineres, setMostrarConteineres] = useState(true);
+  const [caminhoes, setCaminhoes] = useState([]);
+  const [pontos, setPontos] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(null);
+
+  const [mostrarCaminhoes, setMostrarCaminhoes] = useState(true);
+  const [mostrarPontos, setMostrarPontos] = useState(true);
   const [selecionado, setSelecionado] = useState(null);
 
-  /* Os filtros da barra lateral decidem o que vai para o mapa. */
+  const buscar = useCallback(async () => {
+    try {
+      const mapa = await requisitar(rotas.mapa());
+      setCaminhoes(mapa?.caminhoes ?? []);
+      setPontos(mapa?.pontosDeEntrega ?? []);
+      setErro(null);
+    } catch (falha) {
+      console.error("Erro ao carregar o mapa:", falha);
+      setErro("Não foi possível carregar o mapa agora.");
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
+  // Os caminhões andam: o mapa busca de novo de tempos em tempos
+  useEffect(() => {
+    buscar();
+    const intervalo = setInterval(buscar, INTERVALO_DE_ATUALIZACAO_MS);
+    return () => clearInterval(intervalo);
+  }, [buscar]);
+
+  // Só vai para o mapa o caminhão que já mandou alguma posição
+  const caminhoesNoMapa = caminhoes.filter((c) => c.latitude != null).map(caminhaoParaItem);
+  const semSinal = caminhoes.filter((c) => c.latitude == null);
+
   const itens = [
-    ...(mostrarColetas ? COLETAS_EM_ROTA : []),
-    ...(mostrarConteineres ? PONTOS_DE_ENTREGA : []),
+    ...(embedded && mostrarCaminhoes ? caminhoesNoMapa : []),
+    ...(mostrarPontos ? pontos.map(pontoParaItem) : []),
   ];
 
-  /** Um filtro da barra lateral. */
-  const filtro = (rotulo, marcado, aoMudar) => (
-    <label className="flex cursor-pointer items-center gap-2 px-0.5 py-1 text-[0.85rem] text-[#374151]">
-      <input
-        type="checkbox"
-        checked={marcado}
-        onChange={(evento) => aoMudar(evento.target.checked)}
-        className="h-4 w-4 cursor-pointer accent-eco-600"
-      />
-      {rotulo}
-    </label>
-  );
+  /* A ficha mostra a versão mais nova do item escolhido: o caminhão pode ter
+     andado desde o clique. Se ele sumiu (a coleta foi concluída), a ficha
+     volta ao aviso inicial. */
+  const selecionadoAtual = selecionado ? itens.find((item) => item.id === selecionado.id) ?? null : null;
 
   return (
     /* Quando embutida no painel, a tela mãe já reservou o espaço do cabeçalho;
@@ -57,94 +116,59 @@ export default function MapaOperacional({ embedded = false }) {
       className={`flex min-h-screen flex-col bg-[#dcf2e3] text-carvao-900 font-['Segoe_UI',Roboto,Helvetica,Arial,sans-serif]
                   ${embedded ? "" : "pt-cabecalho"}`}
     >
-      {/* ATENÇÃO: esta barra é uma segunda navegação, própria desta tela, que
-          duplica o cabeçalho principal do sistema. Como a tela não reserva
-          espaço para o cabeçalho fixo, ela acaba escondida atrás dele. Foi
-          mantida como estava; removê-la é uma decisão de produto. */}
-      {!embedded && (
-        <nav className="sticky top-0 z-[100] flex h-14 items-center justify-between bg-[#2d6a2d] px-8 shadow-[0_2px_10px_rgba(0,0,0,0.25)]">
-          <div className="flex items-center gap-2 text-[1.1rem] font-extrabold tracking-[1px] text-white [&_svg]:text-[#7ee07f]">
-            <IconRecycle />
-            <span>EcoTech Maceió</span>
+      <main className="mx-auto flex w-full min-w-0 max-w-[1200px] flex-1 flex-col gap-[18px] p-2 pb-5 md:p-7">
+        <div className="mb-1">
+          <h1 className="mt-0 text-xl font-black uppercase leading-tight tracking-[1px] text-carvao-900 md:-mt-5 md:text-2xl md:tracking-[2px]">
+            {embedded ? "Monitoramento urbano" : "Pontos de entrega"}{" "}
+            <span className="font-medium tracking-[1px]">- Maceió/AL</span>
+          </h1>
+          <p className="mt-1 text-[0.85rem] text-[#6b7280]">
+            {embedded
+              ? "Seus coletores em rota e os pontos de entrega cadastrados pelas cooperativas."
+              : "Leve seu lixo eletrônico a um destes pontos, sem precisar agendar coleta."}
+          </p>
+        </div>
+
+        {/* Filtros e avisos: a cooperativa escolhe o que ver */}
+        {embedded && (
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Filtro
+              rotulo={`Caminhões em rota (${caminhoesNoMapa.length})`}
+              marcado={mostrarCaminhoes}
+              aoMudar={setMostrarCaminhoes}
+            />
+            <Filtro
+              rotulo={`Pontos de entrega (${pontos.length})`}
+              marcado={mostrarPontos}
+              aoMudar={setMostrarPontos}
+            />
           </div>
-
-          <ul className="hidden list-none gap-1.5 md:flex">
-            {LINKS_DA_NAVBAR.map((link) => (
-              <li key={link}>
-                <a
-                  href="#"
-                  className="rounded-md px-2.5 py-1.5 text-[0.85rem] font-medium text-[#c8e6ca] no-underline
-                             transition-colors duration-200 hover:bg-white/10 hover:text-white"
-                >
-                  {link}
-                </a>
-              </li>
-            ))}
-          </ul>
-
-          <button
-            type="button"
-            className="flex cursor-pointer items-center gap-1.5 rounded-[20px] border-0 bg-eco-600
-                       px-4 py-[7px] text-[0.82rem] font-bold text-white
-                       transition-colors duration-200 hover:bg-[#2d6a2d]"
-          >
-            Faça Login
-          </button>
-        </nav>
-      )}
-
-      <div className="flex flex-1 flex-col md:flex-row">
-        {!embedded && (
-          <aside
-            className="flex w-full flex-row flex-wrap gap-3 border-b border-[#e5e7eb] bg-white p-3
-                       md:w-60 md:min-w-[220px] md:flex-col md:gap-6 md:border-b-0 md:border-r md:px-4 md:py-6"
-          >
-            <section className="flex flex-col gap-2">
-              <h4 className="mb-1 text-[0.7rem] font-extrabold uppercase tracking-[2px] text-[#6b7280]">
-                Operações locais
-              </h4>
-
-              <ul className="flex list-none flex-col gap-0.5">
-                {/* Único item por enquanto; a lista existe para receber outras
-                    seções operacionais no futuro. */}
-                <li className="flex cursor-pointer items-center gap-2 rounded-lg border-l-[3px] border-l-eco-600 bg-[#e8f5e9] px-3 py-[9px] text-[0.87rem] font-bold text-[#2d6a2d]">
-                  Mapas
-                </li>
-              </ul>
-            </section>
-
-            <section className="flex flex-col gap-2">
-              <h4 className="mb-1 text-[0.8rem] font-bold text-[#374151]">
-                Filtros de Área
-              </h4>
-
-              {filtro("Caminhões em Rota", mostrarColetas, setMostrarColetas)}
-              {filtro("Pontos de Entrega (PEV)", mostrarConteineres, setMostrarConteineres)}
-            </section>
-          </aside>
         )}
 
-        <main className="flex min-w-0 flex-1 flex-col gap-[18px] overflow-auto p-2 pb-5 md:p-7">
-          <div className="mb-1">
-            <h1 className="mt-0 text-xl font-black uppercase leading-tight tracking-[1px] text-carvao-900 md:-mt-5 md:text-2xl md:tracking-[2px]">
-              Monitoramento urbano{" "}
-              <span className="font-medium tracking-[1px]">- Maceió/AL</span>
-            </h1>
-            <p className="mt-1 text-[0.85rem] text-[#6b7280]">
-              Acompanhamento em tempo real dos ativos na capital alagoana.
-            </p>
-          </div>
+        {embedded && semSinal.length > 0 && (
+          <p className="m-0 rounded-lg bg-white/70 px-3 py-2 text-center text-xs text-[#6b7280]">
+            <i className="fas fa-satellite-dish mr-1.5"></i>
+            {semSinal.length === 1
+              ? `A coleta #${semSinal[0].coletaId} tem coletor designado, mas ele ainda não iniciou a rota.`
+              : `${semSinal.length} coletas têm coletor designado, mas a rota ainda não foi iniciada.`}
+          </p>
+        )}
 
-          <div className="flex min-h-0 flex-1 flex-col gap-[18px] md:flex-row">
-            <MapaMundi
-              items={itens}
-              selected={selecionado}
-              onSelect={setSelecionado}
-            />
-            <MapaDetalhes selected={selecionado} />
-          </div>
-        </main>
-      </div>
+        {erro && <p className="m-0 text-center text-sm text-[#991b1b]">{erro}</p>}
+
+        {!carregando && !erro && itens.length === 0 && (
+          <p className="m-0 text-center text-sm text-[#6b7280]">
+            {embedded
+              ? "Nada para mostrar ainda. Cadastre pontos de entrega na aba Coletas, em \"Pontos de entrega\"."
+              : "Nenhum ponto de entrega cadastrado ainda."}
+          </p>
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col gap-[18px] md:flex-row">
+          <MapaMundi items={itens} selected={selecionadoAtual} onSelect={setSelecionado} />
+          <MapaDetalhes selected={selecionadoAtual} />
+        </div>
+      </main>
     </div>
   );
 }

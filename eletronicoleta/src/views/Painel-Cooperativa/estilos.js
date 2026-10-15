@@ -49,14 +49,6 @@ export const COR_DO_PORTE = {
   grande: CORES_DA_ETIQUETA.vermelho,
 };
 
-/** Nível de enchimento do contêiner → cor da etiqueta. */
-export const COR_DO_NIVEL = {
-  baixo: CORES_DA_ETIQUETA.verde,
-  medio: CORES_DA_ETIQUETA.ambar,
-  médio: CORES_DA_ETIQUETA.ambar,
-  cheio: CORES_DA_ETIQUETA.vermelho,
-};
-
 /** Identificador da coleta (#55), em destaque verde. */
 export const ETIQUETA_ID =
   "whitespace-nowrap rounded-md border border-[#bbf7d0] bg-eco-50 px-2 py-[3px] " +

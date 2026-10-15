@@ -4,6 +4,7 @@ import ClienteInfo from "./ClienteInfo/ClienteInfo";
 import ColetaDetails from "./ColetaDetails/ColetaDetails";
 import { requisitar, rotas } from "../../services/api";
 import { lerUsuarioLogado } from "../../services/autenticacao";
+import { ehAtiva } from "../../constants/statusColeta";
 
 /**
  * Painel do coletor em campo.
@@ -50,7 +51,7 @@ function Coletor() {
            ele ainda precisa atender; as concluídas saem da tela. */
         const dados = await requisitar(rotas.minhasColetas());
         const lista = Array.isArray(dados)
-          ? dados.filter((item) => item.status !== "COLETADO")
+          ? dados.filter((item) => ehAtiva(item.status))
           : [];
 
         setColetas(lista);

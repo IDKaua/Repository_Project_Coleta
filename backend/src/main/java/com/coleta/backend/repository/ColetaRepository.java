@@ -2,6 +2,7 @@ package com.coleta.backend.repository;
 
 import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.Cooperativa;
+import com.coleta.backend.model.StatusColeta;
 import com.coleta.backend.model.Usuario;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -9,16 +10,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface ColetaRepository extends JpaRepository<Coleta, Long> {
 
-    // Método para verificar se existe uma coleta ativa para um morador específico
-    boolean existsByMoradorAndStatusNot(Usuario morador, String status);
+    /* "Ativa" é a que ainda depende do caminhão: PENDENTE ou EM ANDAMENTO
+     * (StatusColeta.ATIVOS). Antes era "tudo que não é COLETADO", e com a
+     * triagem uma coleta já recolhida contaria como ativa para sempre. */
 
-    // Busca coletas atribuídas a um coletor que ainda não foram finalizadas
-    List<Coleta> findByColetorIdAndStatusNot(Long coletorId, String status);
+    // O morador tem coleta ativa? Se tiver, não pode pedir outra
+    boolean existsByMoradorAndStatusIn(Usuario morador, Collection<StatusColeta> status);
+
+    // As coletas ativas de um coletor: o que ele ainda precisa ir buscar
+    List<Coleta> findByColetorIdAndStatusIn(Long coletorId, Collection<StatusColeta> status);
+
+    // Os caminhões de uma cooperativa no mapa: coletas com coletor a caminho
+    List<Coleta> findByCooperativaIdAndStatus(Long cooperativaId, StatusColeta status);
 
     // Busca todas as coletas de um coletor
     List<Coleta> findByColetorId(Long coletorId);
@@ -49,17 +58,18 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
             """)
     List<Coleta> buscarRecusadasPor(@Param("cooperativaId") Long cooperativaId);
 
-    // Concluídas, aceitas por uma cooperativa e que ainda não renderam pontos.
+    // Já coletadas, aceitas por uma cooperativa e que ainda não renderam pontos.
     // Usada uma vez ao subir, para creditar as coletas de antes dos pontos no servidor.
+    // Recebe StatusColeta.JA_COLETADOS (o status passa pelo conversor, por isso parâmetro)
     @Query("""
             SELECT c FROM Coleta c
-            WHERE c.status = 'COLETADO'
+            WHERE c.status IN :jaColetados
               AND c.cooperativa IS NOT NULL
               AND c.morador IS NOT NULL
               AND c.id NOT IN (SELECT l.coletaId FROM LancamentoPontos l)
             ORDER BY c.id
             """)
-    List<Coleta> buscarConcluidasSemPontos();
+    List<Coleta> buscarConcluidasSemPontos(@Param("jaColetados") Collection<StatusColeta> jaColetados);
 
     /* Grava a última posição do caminhão.
      *

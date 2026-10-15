@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import MapaRastreio from "./MapaRastreio";
 import { requisitar, rotas } from "../../services/api";
 import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
+import { ehAtiva } from "../../constants/statusColeta";
 import {
   AVISO_CHEGOU,
   BOTAO_CONFIRMAR,
@@ -66,8 +67,7 @@ const Rastreio = () => {
         const minhaColeta = coletas
           .filter(
             (coleta) =>
-              coleta.morador?.id === idDoUsuario &&
-              coleta.status?.toUpperCase() !== "COLETADO"
+              coleta.morador?.id === idDoUsuario && ehAtiva(coleta.status)
           )
           .reverse()[0];
 
