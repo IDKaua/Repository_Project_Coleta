@@ -114,6 +114,9 @@ public class SecurityConfig {
                 // Responde 401 por conta própria quando não há ninguém logado
                 .requestMatchers(HttpMethod.GET, "/api/usuarios/eu").permitAll()
 
+                // A vitrine da loja é aberta; trocar e ver os próprios cupons, não
+                .requestMatchers(HttpMethod.GET, "/api/loja/cupons").permitAll()
+
                 /* Quando uma exceção escapa, o Tomcat redespacha para /error.
                    Sem liberar este caminho, a cadeia de segurança avalia o
                    redespacho como anônimo e responde 401 — o front entende que
@@ -136,8 +139,10 @@ public class SecurityConfig {
                         "/api/coletas/atribuir/**",
                         "/api/coletas/excluir/**").hasRole("COOPERATIVA")
 
-                // Só o morador pede coleta
+                // Só o morador pede coleta e junta pontos
                 .requestMatchers(HttpMethod.POST, "/api/coletas/solicitar").hasRole("MORADOR")
+                .requestMatchers(HttpMethod.GET, "/api/pontos").hasRole("MORADOR")
+                .requestMatchers("/api/loja/**").hasRole("MORADOR")
 
                 // O perfil do coletor em campo
                 .requestMatchers(HttpMethod.GET, "/api/coletores/eu").hasRole("COLETOR")

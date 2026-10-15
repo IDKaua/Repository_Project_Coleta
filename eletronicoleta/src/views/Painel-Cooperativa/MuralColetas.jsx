@@ -22,6 +22,7 @@ const COLUNAS = [
   "Tipo Equipamento",
   "Quantidade",
   "Porte (Triagem)",
+  "Agendamento",
   "Ação",
 ];
 
@@ -38,25 +39,29 @@ const Cabecalho = () => (
   </thead>
 );
 
-/** As quatro primeiras colunas, que são iguais nas duas listas. */
+/** As cinco primeiras colunas, que são iguais nas duas listas. */
 const ColunasDaColeta = ({ coleta }) => {
   const corDoPorte =
     COR_DO_PORTE[coleta.porte?.toLowerCase()] ?? CORES_DA_ETIQUETA.verde;
 
   return (
     <>
-      <td className={CELULA}>
+      {/* data-rotulo: o nome da coluna que aparece no cartão do celular */}
+      <td className={CELULA} data-rotulo="Solicitação">
         <span className={ETIQUETA_ID}>#{coleta.id}</span>
       </td>
-      <td className={CELULA}>
-        {coleta.tipoEquipamento}
-        {/* As fotos ajudam a decidir se vale aceitar */}
-        <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+      <td className={CELULA} data-rotulo="Equipamento">
+        <div>
+          {coleta.tipoEquipamento}
+          {/* As fotos ajudam a decidir se vale aceitar */}
+          <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+        </div>
       </td>
-      <td className={CELULA}>{coleta.quantidade}</td>
-      <td className={CELULA}>
+      <td className={CELULA} data-rotulo="Quantidade">{coleta.quantidade}</td>
+      <td className={CELULA} data-rotulo="Porte">
         <span className={`${ETIQUETA} ${corDoPorte}`}>{coleta.porte}</span>
       </td>
+      <td className={CELULA} data-rotulo="Agendamento">{coleta.agendamento}</td>
     </>
   );
 };

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import pontosService from "../../services/pontosService";
 import { lerUsuarioLogado } from "../../services/autenticacao";
 import { requisitar, rotas } from "../../services/api";
+import { formatarAgendamento } from "../../services/agendamento";
 import { CARTAO, TITULO_SECAO } from "./estilos";
 
 /**
@@ -64,8 +65,16 @@ const HistoricoColetas = () => {
 
     const buscarHistorico = async () => {
       try {
-        const coletas = await requisitar(rotas.minhasColetas());
+        const [coletas, { lancamentos }] = await Promise.all([
+          requisitar(rotas.minhasColetas()),
+          pontosService.buscar(),
+        ]);
         if (!Array.isArray(coletas)) return;
+
+        // Quanto cada coleta rendeu, já com o bônus da primeira, pelo extrato
+        const pontosDaColeta = new Map(
+          (lancamentos ?? []).map((lancamento) => [lancamento.coletaId, lancamento.pontos])
+        );
 
         /* A API devolve as coletas de todo mundo — não existe rota por
            morador —, então a filtragem acontece aqui. */
@@ -75,13 +84,11 @@ const HistoricoColetas = () => {
             const aparencia =
               APARENCIA_DO_STATUS[coleta.status] ?? APARENCIA_DO_STATUS.PENDENTE;
 
-            // Só coleta concluída rende pontos.
-            const pontos =
-              coleta.status === "COLETADO" ? pontosService.calcularPontos(coleta) : 0;
+            const pontos = pontosDaColeta.get(coleta.id) ?? 0;
 
             return {
               id: coleta.id,
-              data: coleta.dataAgendamento || "N/A",
+              data: formatarAgendamento(coleta) ?? "N/A",
               itens: coleta.tipoResiduo || "Resíduos",
               aparencia,
               pontos: `${pontos > 0 ? "+" : ""}${pontos} PTS`,
@@ -113,8 +120,37 @@ const HistoricoColetas = () => {
     <div className={CARTAO}>
       <h3 className={TITULO_SECAO}>Histórico de Coletas</h3>
 
-      {/* A rolagem horizontal evita que a tabela quebre o layout em telas estreitas */}
-      <div className="overflow-x-auto">
+      {/* ---------- Celular: um bloco por coleta ----------
+          Na tabela de quatro colunas, Status e Pontos ficavam fora da tela. */}
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0 sm:hidden">
+        {carregando ? (
+          <li className="p-5 text-center">Carregando histórico...</li>
+        ) : historico.length === 0 ? (
+          <li className="p-5 text-center">Nenhuma coleta encontrada.</li>
+        ) : (
+          historico.map((linha) => (
+            <li key={linha.id} className="rounded-xl border border-[#f0f0f0] p-3.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[#374151]">{linha.itens}</span>
+                <span className="whitespace-nowrap font-bold text-eco-600">{linha.pontos}</span>
+              </div>
+
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#6b7280]">
+                <span>{linha.data}</span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-[20px] px-2.5 py-1 font-bold ${linha.aparencia.classes}`}
+                >
+                  <i className={linha.aparencia.icone}></i> {linha.aparencia.rotulo}
+                </span>
+              </div>
+            </li>
+          ))
+        )}
+      </ul>
+
+      {/* ---------- A partir de 640px: tabela ----------
+          A rolagem horizontal evita que a tabela quebre o layout em telas estreitas */}
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr>

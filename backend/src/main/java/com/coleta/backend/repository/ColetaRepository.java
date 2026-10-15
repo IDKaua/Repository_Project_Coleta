@@ -49,6 +49,18 @@ public interface ColetaRepository extends JpaRepository<Coleta, Long> {
             """)
     List<Coleta> buscarRecusadasPor(@Param("cooperativaId") Long cooperativaId);
 
+    // Concluídas, aceitas por uma cooperativa e que ainda não renderam pontos.
+    // Usada uma vez ao subir, para creditar as coletas de antes dos pontos no servidor.
+    @Query("""
+            SELECT c FROM Coleta c
+            WHERE c.status = 'COLETADO'
+              AND c.cooperativa IS NOT NULL
+              AND c.morador IS NOT NULL
+              AND c.id NOT IN (SELECT l.coletaId FROM LancamentoPontos l)
+            ORDER BY c.id
+            """)
+    List<Coleta> buscarConcluidasSemPontos();
+
     /* Grava a última posição do caminhão.
      *
      * UPDATE direto em vez de carregar a coleta, mexer e salvar: isto roda a

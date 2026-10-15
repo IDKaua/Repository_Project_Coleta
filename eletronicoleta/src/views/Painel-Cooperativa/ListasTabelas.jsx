@@ -347,10 +347,11 @@ export const ListaColetores = forwardRef(
                     onClick={() => selecionarColetor(coletor)}
                     className={`hover:bg-[#f9fafb] ${podeSerEscolhido ? "cursor-pointer" : "cursor-default"}`}
                   >
-                    <td className={CELULA}>{coletor.nome}</td>
-                    <td className={CELULA}>{formatarCPF(coletor.cpf)}</td>
-                    <td className={CELULA}>{coletor.email}</td>
-                    <td className={CELULA}>
+                    {/* data-rotulo: o nome da coluna no cartão do celular */}
+                    <td className={CELULA} data-rotulo="Nome">{coletor.nome}</td>
+                    <td className={CELULA} data-rotulo="CPF">{formatarCPF(coletor.cpf)}</td>
+                    <td className={`${CELULA} break-all`} data-rotulo="Email">{coletor.email}</td>
+                    <td className={CELULA} data-rotulo="Status">
                       <span
                         className={`${ETIQUETA} ${COR_DO_STATUS[coletor.status] ?? CORES_DA_ETIQUETA.vermelho}`}
                       >
@@ -416,9 +417,10 @@ export const ListaConteineres = () => (
         <tbody>
           {CONTEINERES_DE_EXEMPLO.map((conteiner) => (
             <tr key={conteiner.id} className="hover:bg-[#f9fafb]">
-              <td className={CELULA}>{conteiner.local}</td>
-              <td className={CELULA}>{conteiner.capacidade}</td>
-              <td className={CELULA}>
+              {/* data-rotulo: o nome da coluna no cartão do celular */}
+              <td className={CELULA} data-rotulo="Localização">{conteiner.local}</td>
+              <td className={CELULA} data-rotulo="Capacidade">{conteiner.capacidade}</td>
+              <td className={CELULA} data-rotulo="Nível">
                 <span
                   className={`${ETIQUETA} ${COR_DO_NIVEL[conteiner.nivel.toLowerCase()] ?? CORES_DA_ETIQUETA.verde}`}
                 >

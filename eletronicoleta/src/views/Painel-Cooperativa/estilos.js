@@ -7,7 +7,7 @@
 
 /** Cartão branco que envolve cada lista. */
 export const CARTAO_PAINEL =
-  "mb-5 rounded-2xl border border-[#f1f1f1] bg-white p-6 shadow-[0_8px_24px_rgba(0,0,0,0.05)]";
+  "mb-5 rounded-2xl border border-[#f1f1f1] bg-white p-4 shadow-[0_8px_24px_rgba(0,0,0,0.05)] sm:p-6";
 
 /** Faixa de topo do cartão: ícone, título e ação à direita. */
 export const CABECALHO_CARTAO =
@@ -17,8 +17,9 @@ export const CABECALHO_CARTAO =
 export const TITULO_CARTAO =
   "m-0 flex-1 text-[13px] font-extrabold uppercase tracking-[1.5px] text-carvao-800";
 
-/** Tabela das listagens. */
-export const TABELA = "w-full border-collapse text-[13px]";
+/** Tabela das listagens. No celular vira uma pilha de cartões (index.css,
+    seção 4): cada célula precisa do atributo data-rotulo com o nome da coluna. */
+export const TABELA = "tabela-cartoes w-full border-collapse text-[13px]";
 
 /** Célula de cabeçalho da tabela. */
 export const CELULA_CABECALHO =

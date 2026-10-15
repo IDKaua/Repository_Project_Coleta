@@ -9,11 +9,12 @@ import {
   rotaDoPainel,
 } from "../../services/autenticacao";
 
-/** Itens fixos do menu principal (âncoras das seções da página inicial). */
+/** Itens fixos do menu principal (âncoras das seções da página inicial e a Loja). */
 const ITENS_DO_MENU = [
   { rotulo: "Início", ancora: "/home#home" },
   { rotulo: "Serviços", ancora: "/home#servicos" },
   { rotulo: "Parceiros", ancora: "/home#parceiros" },
+  { rotulo: "Loja", ancora: "/loja" },
   { rotulo: "Funções", ancora: "/home#funcoes" },
   { rotulo: "Campanha", ancora: "/home#campanha" },
   { rotulo: "Sobre Nós", ancora: "/home#sobre" },
@@ -220,6 +221,38 @@ const Header = () => {
   /** Primeiro nome do usuário, usado na saudação do cabeçalho. */
   const primeiroNome = usuarioLogado?.nome?.split(" ")[0] || "Usuário";
 
+  /* Abaixo de 1280px os links não cabem lado a lado: viram uma gaveta aberta
+     pelo botão ☰. Antes eles estouravam a largura e empurravam todas as
+     páginas para a direita no celular. */
+  const [menuAberto, setMenuAberto] = useState(false);
+  const fecharMenu = () => setMenuAberto(false);
+
+  /** Esc fecha a gaveta, como em qualquer menu. */
+  useEffect(() => {
+    if (!menuAberto) return;
+
+    const aoApertarTecla = (evento) => {
+      if (evento.key === "Escape") setMenuAberto(false);
+    };
+
+    window.addEventListener("keydown", aoApertarTecla);
+    return () => window.removeEventListener("keydown", aoApertarTecla);
+  }, [menuAberto]);
+
+  /** O atalho de rastreio aparece só para o morador com coleta em andamento. */
+  const mostrarRastreio = temColetaAtiva && usuarioLogado?.tipoUsuario === "MORADOR";
+
+  /** Foto de perfil, ou o ícone padrão quando não há foto. */
+  const avatar = urlDaFotoDePerfil(usuarioLogado) ? (
+    <img
+      src={urlDaFotoDePerfil(usuarioLogado)}
+      alt="Foto de perfil"
+      className="h-[35px] w-[35px] rounded-full object-cover"
+    />
+  ) : (
+    <i className="fas fa-user-circle text-[28px]"></i>
+  );
+
   return (
     <header
       /* O padding lateral de 5% vinha de uma regra `header { }` solta dentro
@@ -232,7 +265,7 @@ const Header = () => {
          então os controles passavam por cima do cabeçalho ao rolar a página.
          Os modais usam 9999 e continuam acima de tudo. */
       className="fixed left-0 top-0 z-[1100] flex h-20 w-full items-center
-                 justify-between border-b border-white/5 px-[5%]
+                 justify-between border-b border-white/5 px-4 md:px-[5%]
                  bg-gradient-to-r from-eco-950/90 to-eco-900/90
                  backdrop-blur-[15px]"
     >
@@ -240,6 +273,7 @@ const Header = () => {
         {/* Logotipo — volta para a página inicial */}
         <Link
           to="/"
+          onClick={fecharMenu}
           className="text-[1.2rem] font-bold tracking-[1px] text-white no-underline"
         >
           <div className="flex items-center gap-3">
@@ -248,7 +282,8 @@ const Header = () => {
           </div>
         </Link>
 
-        <div className="-mr-[50px] ml-auto flex items-center gap-2.5">
+        {/* ==================== COMPUTADOR (1280px ou mais) ==================== */}
+        <div className="-mr-[50px] ml-auto hidden items-center gap-2.5 xl:flex">
           {/* Menu de âncoras da página inicial */}
           <nav>
             <ul className="m-0 flex list-none gap-[35px] p-0">
@@ -267,14 +302,17 @@ const Header = () => {
             <div className="ml-5 flex items-center gap-5">
               {/* Atalho de rastreio: só para o morador, e só enquanto a coleta
                   dele estiver em andamento */}
-              {temColetaAtiva && usuarioLogado.tipoUsuario === "MORADOR" && (
+              {mostrarRastreio && (
                 <Link
                   to="/rastreio"
+                  title="Rastreio"
                   className="flex items-center gap-2 rounded-md px-[15px] py-2 text-white
                              no-underline transition-colors duration-300 hover:bg-white/10"
                 >
                   <i className="fas fa-map-location-dot"></i>
-                  <span>Rastreio</span>
+                  {/* Entre 1280 e 1536px só o ícone: com o texto, o menu de
+                      quem está logado passava da largura da tela */}
+                  <span className="hidden 2xl:inline">Rastreio</span>
                 </Link>
               )}
 
@@ -283,19 +321,8 @@ const Header = () => {
                 to={linkDoPerfil}
                 className="flex cursor-pointer items-center gap-2.5 text-white no-underline"
               >
-                {urlDaFotoDePerfil(usuarioLogado) ? (
-                  <img
-                    src={urlDaFotoDePerfil(usuarioLogado)}
-                    alt="Foto de perfil"
-                    className="h-[35px] w-[35px] rounded-full object-cover"
-                  />
-                ) : (
-                  <i className="fas fa-user-circle text-[28px]"></i>
-                )}
-
-                <span className="text-[1.1rem] font-medium">
-                  Olá, {primeiroNome}
-                </span>
+                {avatar}
+                <span className="text-[1.1rem] font-medium">Olá, {primeiroNome}</span>
               </Link>
 
               <button
@@ -321,7 +348,106 @@ const Header = () => {
             </Link>
           )}
         </div>
+
+        {/* ==================== CELULAR E TABLET ==================== */}
+        <div className="ml-auto flex items-center gap-2 xl:hidden">
+          {/* O rastreio fica à vista: é o que o morador mais procura enquanto
+              espera o caminhão */}
+          {mostrarRastreio && (
+            <Link
+              to="/rastreio"
+              onClick={fecharMenu}
+              aria-label="Rastreio"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-[1.2rem] text-white
+                         no-underline transition-colors duration-300 hover:bg-white/10"
+            >
+              <i className="fas fa-map-location-dot"></i>
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMenuAberto(!menuAberto)}
+            aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={menuAberto}
+            aria-controls="menu-celular"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border-0
+                       bg-transparent text-[1.5rem] text-white transition-colors duration-300 hover:bg-white/10"
+          >
+            <i className={`fas ${menuAberto ? "fa-times" : "fa-bars"}`}></i>
+          </button>
+        </div>
       </div>
+
+      {/* Gaveta do celular, logo abaixo do cabeçalho, e o fundo escurecido
+          atrás dela: tocar fora fecha */}
+      {menuAberto && (
+        <>
+          <div
+            onClick={fecharMenu}
+            className="fixed inset-x-0 bottom-0 top-cabecalho bg-black/40 xl:hidden"
+          />
+
+          <nav
+            id="menu-celular"
+            className="fixed inset-x-0 top-cabecalho max-h-[calc(100dvh-80px)] overflow-y-auto
+                       border-t border-white/10 bg-gradient-to-b from-eco-950 to-eco-900
+                       px-4 pb-6 pt-2 shadow-[0_12px_30px_rgba(0,0,0,0.35)] md:px-[5%] xl:hidden"
+          >
+            <ul className="m-0 list-none p-0">
+              {ITENS_DO_MENU.map((item) => (
+                <li key={item.ancora} className="border-b border-white/10">
+                  <HashLink
+                    smooth
+                    to={item.ancora}
+                    onClick={fecharMenu}
+                    className="block py-3.5 text-base font-medium text-white no-underline
+                               transition-colors duration-200 hover:text-eco-400"
+                  >
+                    {item.rotulo}
+                  </HashLink>
+                </li>
+              ))}
+            </ul>
+
+            {usuarioLogado ? (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <Link
+                  to={linkDoPerfil}
+                  onClick={fecharMenu}
+                  className="flex min-w-0 items-center gap-2.5 text-white no-underline"
+                >
+                  {avatar}
+                  <span className="truncate text-base font-medium">Olá, {primeiroNome}</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    fecharMenu();
+                    handleLogout();
+                  }}
+                  className={`${CLASSES_AREA_LOGIN} shrink-0 cursor-pointer border border-white/15 bg-transparent font-[inherit]`}
+                >
+                  <i className="fas fa-sign-out-alt text-eco-400"></i>
+                  <span className="text-[0.95rem] font-medium">Sair</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                onClick={fecharMenu}
+                className="mt-4 flex items-center justify-center gap-2.5 rounded-xl bg-eco-600 py-3
+                           text-base font-bold text-white no-underline transition-colors duration-200
+                           hover:bg-eco-700"
+              >
+                <i className="fas fa-user-circle"></i>
+                Faça Login
+              </Link>
+            )}
+          </nav>
+        </>
+      )}
     </header>
   );
 };

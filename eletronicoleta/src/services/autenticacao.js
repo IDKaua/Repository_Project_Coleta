@@ -31,6 +31,8 @@ export const EVENTOS = {
   COLETA_SOLICITADA: "coletaSolicitada",
   /** A coleta foi finalizada — esconde o atalho de rastreio. */
   COLETA_CONCLUIDA: "coletaConcluida",
+  /** O morador ganhou pontos — o saldo em "Meu Perfil" busca de novo. */
+  PONTOS_ATUALIZADOS: "pontosAtualizados",
 };
 
 /**

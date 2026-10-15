@@ -16,8 +16,9 @@ const PORTES = [
   { nome: "Grande", icone: "fa-briefcase" },
 ];
 
-/** Quantidade mínima de itens por coleta. */
+/** Quantidade mínima e máxima de itens por coleta (o back-end confere o mesmo). */
 const QUANTIDADE_MINIMA = 1;
+const QUANTIDADE_MAXIMA = 100;
 
 /**
  * Cartão "Informações do Lixo": tipo de equipamento, quantidade e porte.
@@ -27,11 +28,14 @@ const QUANTIDADE_MINIMA = 1;
  * @param {Function} handleChange Tratador padrão dos campos de texto e seleção.
  */
 const InfoLixo = ({ formData, setFormData, handleChange }) => {
-  /** Soma ou subtrai itens, sem deixar a quantidade cair abaixo do mínimo. */
+  /** Soma ou subtrai itens, sem sair dos limites. */
   const alterarQuantidade = (variacao) => {
     setFormData((anterior) => ({
       ...anterior,
-      quantidade: Math.max(QUANTIDADE_MINIMA, anterior.quantidade + variacao),
+      quantidade: Math.min(
+        QUANTIDADE_MAXIMA,
+        Math.max(QUANTIDADE_MINIMA, anterior.quantidade + variacao)
+      ),
     }));
   };
 
@@ -40,9 +44,10 @@ const InfoLixo = ({ formData, setFormData, handleChange }) => {
       <h3>Informações do Lixo</h3>
 
       {/* O tipo ocupa o dobro da largura da quantidade; `items-end` alinha os
-          dois controles pela base, já que os rótulos têm alturas diferentes. */}
-      <div className="mb-5 mt-11 flex items-end gap-4">
-        <div className="flex-[2]">
+          dois controles pela base, já que os rótulos têm alturas diferentes.
+          No celular um embaixo do outro: lado a lado o tipo era cortado. */}
+      <div className="mb-5 mt-6 flex flex-col gap-4 sm:mt-11 sm:flex-row sm:items-end">
+        <div className="sm:flex-[2]">
           <label htmlFor="tipo_residuo">
             <i className="fas fa-desktop"></i> Tipo de Equipamento
           </label>
@@ -61,7 +66,7 @@ const InfoLixo = ({ formData, setFormData, handleChange }) => {
           </select>
         </div>
 
-        <div className="min-w-[140px] flex-1">
+        <div className="sm:min-w-[140px] sm:flex-1">
           <label>
             <i className="fas fa-cube"></i> Quantidade Aproximada
           </label>
@@ -101,7 +106,7 @@ const InfoLixo = ({ formData, setFormData, handleChange }) => {
       </div>
 
       {/* Porte da coleta: três opções lado a lado, só uma selecionada */}
-      <div className="pt-16">
+      <div className="pt-6 md:pt-16">
         <h4>
           <i className="fas fa-suitcase"></i> Porte da Coleta
         </h4>

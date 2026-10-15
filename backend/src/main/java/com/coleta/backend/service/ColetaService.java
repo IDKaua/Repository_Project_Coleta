@@ -18,12 +18,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 // Regras das coletas. Quem decide o que pode acontecer com uma coleta é aqui;
 // o Controller só recebe o pedido e devolve a resposta HTTP.
 @Service
 public class ColetaService {
+
+    // As coletas acontecem em Maceió; data e hora agendadas valem neste fuso
+    private static final ZoneId FUSO_DAS_COLETAS = ZoneId.of("America/Maceio");
 
     @Autowired
     private ColetaRepository coletaRepository;
@@ -43,6 +48,9 @@ public class ColetaService {
     @Autowired
     private FotoColetaRepository fotoColetaRepository;
 
+    @Autowired
+    private PontosService pontosService;
+
     /* Monta a coleta do zero, campo por campo, a partir do que a tela mandou.
      * O id nunca vem de fora, então o save() só pode criar uma coleta nova. E
      * ela sempre nasce no mural: sem cooperativa, sem coletor, sem rastreio. */
@@ -56,14 +64,25 @@ public class ColetaService {
                     "Erro: Você já possui uma coleta em andamento. Aguarde a finalização para solicitar outra.");
         }
 
+        // Comparado no fuso de Maceió, e não no do servidor: hospedado em UTC,
+        // a partir das 21h daqui ele já estaria no dia seguinte e recusaria
+        // uma coleta marcada para hoje à noite.
+        LocalDateTime agendadaPara = LocalDateTime.of(dados.dataAgendamento(), dados.horaAgendamento());
+        if (agendadaPara.isBefore(LocalDateTime.now(FUSO_DAS_COLETAS))) {
+            throw new BusinessRuleException("Escolha uma data e hora que ainda não passaram.");
+        }
+
         Coleta coleta = new Coleta();
         coleta.setNome(dados.nome());
         coleta.setEndereco(dados.endereco());
         coleta.setTelefone(dados.telefone());
         coleta.setTipoResiduo(dados.tipoResiduo());
         coleta.setDescricao(dados.descricao());
+        coleta.setQuantidade(dados.quantidade());
         coleta.setLatitude(dados.latitude());
         coleta.setLongitude(dados.longitude());
+        coleta.setDataAgendamento(dados.dataAgendamento());
+        coleta.setHoraAgendamento(dados.horaAgendamento());
 
         coleta.setMorador(morador);
         coleta.setStatus("PENDENTE");
@@ -88,7 +107,11 @@ public class ColetaService {
 
     /* Finalizar tem três donos legítimos: a cooperativa que aceitou, o coletor
      * que foi até lá e o próprio morador, que confirma pela tela de rastreio.
-     * Por isso aqui o parâmetro é o usuário logado, e não a cooperativa. */
+     * Por isso aqui o parâmetro é o usuário logado, e não a cooperativa.
+     *
+     * É aqui que o morador ganha os pontos da coleta, na mesma transação: ou
+     * a coleta fica concluída com os pontos creditados, ou nenhum dos dois. */
+    @Transactional
     public void finalizar(Long coletaId, Long usuarioId) {
         Coleta coleta = buscar(coletaId);
 
@@ -102,6 +125,8 @@ public class ColetaService {
 
         coleta.setStatus("COLETADO");
         coletaRepository.save(coleta);
+
+        pontosService.creditar(coleta);
     }
 
     public List<Coleta> listarDoMorador(Long moradorId) {

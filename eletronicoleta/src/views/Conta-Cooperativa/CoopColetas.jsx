@@ -44,17 +44,18 @@ const CoopColetas = () => (
 
           return (
             <tr key={coleta.id} className="hover:bg-[#f9fafb]">
-              <td className={CELULA}>{coleta.data}</td>
-              <td className={CELULA}>{coleta.peso}</td>
+              {/* data-rotulo: o nome da coluna no cartão do celular */}
+              <td className={CELULA} data-rotulo="Data">{coleta.data}</td>
+              <td className={CELULA} data-rotulo="Itens (kg)">{coleta.peso}</td>
 
-              <td className={CELULA}>
+              <td className={CELULA} data-rotulo="Status">
                 <div className={`inline-flex items-center gap-1.5 text-[13px] font-semibold ${cor}`}>
                   <Icone size={16} />
                   <span>{rotulo}</span>
                 </div>
               </td>
 
-              <td className={CELULA}>
+              <td className={CELULA} data-rotulo="Comprovante">
                 <button
                   type="button"
                   title="Baixar comprovante"

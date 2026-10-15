@@ -2,9 +2,14 @@ package com.coleta.backend.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 // O que a tela de solicitar coleta pode mandar, e NADA além disso.
 //
@@ -36,6 +41,12 @@ public record SolicitarColetaRequest(
         @Size(max = 500, message = "A descrição pode ter no máximo 500 caracteres.")
         String descricao,
 
+        // Define os pontos da coleta, por isso tem limite
+        @NotNull(message = "Informe a quantidade de itens.")
+        @Min(value = 1, message = "A quantidade mínima é 1 item.")
+        @Max(value = 100, message = "A quantidade máxima é 100 itens por coleta.")
+        Integer quantidade,
+
         @NotNull(message = "Marque no mapa o local da coleta.")
         @DecimalMin(value = "-90", message = "Latitude inválida.")
         @DecimalMax(value = "90", message = "Latitude inválida.")
@@ -44,6 +55,14 @@ public record SolicitarColetaRequest(
         @NotNull(message = "Marque no mapa o local da coleta.")
         @DecimalMin(value = "-180", message = "Longitude inválida.")
         @DecimalMax(value = "180", message = "Longitude inválida.")
-        Double longitude
+        Double longitude,
+
+        // Chegam como "2026-05-15" e "14:30". Que não estejam no passado é
+        // conferido no ColetaService, no fuso de Maceió.
+        @NotNull(message = "Informe a data da coleta.")
+        LocalDate dataAgendamento,
+
+        @NotNull(message = "Informe a hora da coleta.")
+        LocalTime horaAgendamento
 ) {
 }

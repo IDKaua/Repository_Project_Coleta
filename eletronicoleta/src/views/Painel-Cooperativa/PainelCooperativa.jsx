@@ -9,6 +9,7 @@ import { ColetasRecusadas, MuralDeColetas } from "./MuralColetas";
 import { ListaColetores, ListaConteineres } from "./ListasTabelas";
 import { requisitar, rotas } from "../../services/api";
 import { lerUsuarioLogado } from "../../services/autenticacao";
+import { formatarAgendamento } from "../../services/agendamento";
 
 /** Seções do painel, exibidas no menu lateral. */
 const ITENS_DO_MENU = [
@@ -40,8 +41,11 @@ const ROTULO_DO_STATUS = {
 const formatarColeta = (coleta) => ({
   id: coleta.id,
   tipoEquipamento: coleta.tipoResiduo,
-  quantidade: coleta.descricao?.match(/Coleta de (\d+) item/)?.[1] || 1,
-  porte: coleta.descricao?.match(/porte (\w+)/)?.[1] || "Pequeno",
+  quantidade: coleta.quantidade ?? coleta.descricao?.match(/Coleta de (\d+) item/)?.[1] ?? 1,
+  // Até o próximo espaço ou ponto. \w não serve: não reconhece acento e
+  // cortava "Médio" em "M".
+  porte: coleta.descricao?.match(/porte ([^\s.]+)/)?.[1] || "Pequeno",
+  agendamento: formatarAgendamento(coleta) ?? "Não informado",
   status: ROTULO_DO_STATUS[coleta.status] ?? "Em andamento",
   coletorAtribuido: coleta.coletor?.nome ?? null,
   // Ids das fotos do material, para as miniaturas
@@ -229,7 +233,9 @@ const PainelCooperativa = () => {
         colapsavel
       />
 
-      <main className="flex-1 overflow-y-auto px-9 pb-[50px] pt-8">
+      {/* min-w-0 deixa a coluna encolher abaixo da largura das tabelas; sem
+          ele, no celular, ela empurrava a página para o lado */}
+      <main className="min-w-0 flex-1 overflow-y-auto px-3 pb-[50px] pt-6 sm:px-6 md:px-9 md:pt-8">
         {secaoAtiva === "coletas" ? (
           <>
             <div className="mb-2.5 flex items-center gap-2 text-[13px] text-[#6b7280]">
@@ -243,7 +249,7 @@ const PainelCooperativa = () => {
               <span className="text-[#374151]">Painel da Cooperativa</span>
             </div>
 
-            <h1 className="m-0 mb-1 text-[1.75rem] font-extrabold uppercase tracking-[2px] text-carvao-800">
+            <h1 className="m-0 mb-3 text-[1.35rem] font-extrabold uppercase leading-tight tracking-[1px] text-carvao-800 md:mb-1 md:text-[1.75rem] md:tracking-[2px]">
               Painel da Cooperativa
             </h1>
 

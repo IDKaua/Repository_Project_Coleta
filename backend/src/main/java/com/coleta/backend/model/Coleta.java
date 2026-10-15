@@ -7,6 +7,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Entity;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+
 @Entity
 public class Coleta {
     @Id
@@ -23,6 +26,16 @@ public class Coleta {
     // CAMPOS DE COORDENADAS
     private Double latitude;
     private Double longitude;
+
+    /* Dia e hora que o morador escolheu para a coleta. Antes iam escritos no
+     * meio da descrição e se perdiam: o histórico mostrava "N/A" e o coletor
+     * via um horário fixo. Coletas antigas ficam com os dois nulos. */
+    private LocalDate dataAgendamento;
+    private LocalTime horaAgendamento;
+
+    // Quantos itens o morador disse que vai entregar. É o que define os
+    // pontos da coleta. Coletas antigas têm o número só na descrição.
+    private Integer quantidade;
 
     @ManyToOne
     @JoinColumn(name = "usuario_id")
@@ -91,4 +104,13 @@ public class Coleta {
 
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
+
+    public LocalDate getDataAgendamento() { return dataAgendamento; }
+    public void setDataAgendamento(LocalDate dataAgendamento) { this.dataAgendamento = dataAgendamento; }
+
+    public LocalTime getHoraAgendamento() { return horaAgendamento; }
+    public void setHoraAgendamento(LocalTime horaAgendamento) { this.horaAgendamento = horaAgendamento; }
+
+    public Integer getQuantidade() { return quantidade; }
+    public void setQuantidade(Integer quantidade) { this.quantidade = quantidade; }
 }

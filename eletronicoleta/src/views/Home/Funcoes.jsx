@@ -128,12 +128,17 @@ const Funcoes = () => {
             ? "md:border-l-4 md:border-l-eco-500"
             : "md:border-r-4 md:border-r-eco-500";
 
+          /* No celular o ícone fica sempre acima do texto. Só a partir de md
+             ele alterna de lado, junto com a borda verde. Antes a alternância
+             valia também no celular, e metade dos cartões tinha o ícone
+             embaixo, como se estivesse fora do lugar. */
           const icone = (
             <div
-              className="flex h-20 w-20 min-w-20 items-center justify-center rounded-2xl
-                         bg-eco-500/12 text-[2rem] text-[#2f7d38]
-                         transition-[background-color,transform] duration-300
-                         group-hover:scale-[1.08] group-hover:bg-eco-500/22"
+              className={`flex h-20 w-20 min-w-20 items-center justify-center rounded-2xl
+                          bg-eco-500/12 text-[2rem] text-[#2f7d38]
+                          transition-[background-color,transform] duration-300
+                          group-hover:scale-[1.08] group-hover:bg-eco-500/22
+                          ${entraPelaDireita ? "" : "md:order-last"}`}
             >
               <i className={`fas ${item.icone}`} />
             </div>
@@ -147,7 +152,7 @@ const Funcoes = () => {
                 cartoesVisiveis[indice] ? CLASSES_VISIVEL : classesEscondido
               }`}
             >
-              {entraPelaDireita && icone}
+              {icone}
 
               <div className="flex-1 text-center">
                 <h3 className="mb-2.5 text-[clamp(1.1rem,2vw,1.35rem)] font-extrabold text-carvao-700">
@@ -157,8 +162,6 @@ const Funcoes = () => {
                   {item.desc}
                 </p>
               </div>
-
-              {!entraPelaDireita && icone}
             </div>
           );
         })}

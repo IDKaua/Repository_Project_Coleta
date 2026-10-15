@@ -83,10 +83,13 @@ const MapaMundi = ({ items, selected, onSelect }) => {
           de 450px é o mínimo prático, e `min-h` evita que ela encolha demais
           quando o cartão fica curto. */}
       <div className="relative z-[1] h-[450px] min-h-[340px] w-full flex-1 overflow-hidden rounded-[10px] bg-[#b8d8cc]">
+        {/* Posicionado sobre a caixa inteira (inset 0) em vez de height 100%:
+            no celular a caixa fica numa coluna flex sem altura definida, e o
+            100% virava 0 — o mapa existia, mas com zero pixels de altura. */}
         <MapContainer
           center={posInicial}
           zoom={zoomInicial}
-          style={{ height: '100%', width: '100%', borderRadius: '10px' }}
+          style={{ position: 'absolute', inset: 0, borderRadius: '10px' }}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

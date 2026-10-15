@@ -1,82 +1,61 @@
+/* ==========================================================================
+   Pontos do morador
+   --------------------------------------------------------------------------
+   Quem calcula e credita é o back-end, quando a coleta é finalizada. Aqui só
+   se busca o saldo e o extrato para mostrar.
 
-export const PONTOS_CONFIG = {
-  COMUM: 50,
-  GRANDE: 100,
-  MUITOS: 150,
-  BONUS_PRIMEIRA: 50,
-};
+   Antes tudo isto ficava no localStorage: trocar de navegador zerava o saldo,
+   e qualquer um editava o número pelo console.
+   ========================================================================== */
 
-const STORAGE_KEYS = {
-  PONTOS: "ecotech_pontos",
-  LOG: "ecotech_pontos_log",
-  PONTUADAS: "ecotech_coletas_pontuadas",
-};
+import { requisitar, rotas } from "./api";
+
+/** Chave onde fica quais lançamentos já viraram aviso na tela. */
+const CHAVE_AVISADOS = "ecotech_creditos_avisados";
 
 const pontosService = {
-  getPontos: () => {
-    return parseInt(localStorage.getItem(STORAGE_KEYS.PONTOS) || "0");
-  },
+  /**
+   * Saldo e extrato de quem está logado.
+   * @returns {Promise<{saldo: number, lancamentos: Array}>}
+   */
+  buscar: () => requisitar(rotas.pontos()),
 
-  getExtrato: () => {
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOG) || "[]");
-  },
+  /** 1500 -> "1.500 PTS" */
+  formatarPontos: (valor) => new Intl.NumberFormat("pt-BR").format(valor) + " PTS",
 
-  jaFoiPontuada: (coletaId) => {
-    const pontuadas = JSON.parse(localStorage.getItem(STORAGE_KEYS.PONTUADAS) || "[]");
-    return pontuadas.includes(coletaId);
-  },
+  /** Data do lançamento, no formato brasileiro. */
+  formatarData: (instante) => new Date(instante).toLocaleDateString("pt-BR"),
 
-  formatarPontos: (valor) => {
-    return new Intl.NumberFormat("pt-BR").format(valor) + " PTS";
-  },
+  /**
+   * Dos créditos recebidos, os que ainda não foram avisados neste navegador.
+   * As trocas na loja ficam de fora: quem trocou já viu a confirmação.
+   * Só serve para não repetir o aviso de "você ganhou pontos"; o saldo em si
+   * vem sempre do servidor.
+   *
+   * Na primeira vez que roda num navegador, marca tudo como avisado sem
+   * avisar, para não despejar o histórico inteiro de uma vez.
+   */
+  separarNovos: (todos) => {
+    const lancamentos = todos.filter((lancamento) => lancamento.tipo === "CREDITO");
 
-  calcularPontos: (coleta) => {
-    const descricao = coleta.descricao || "";
-    const match = descricao.match(/Coleta de (\d+) item/);
-    const quantidade = match ? parseInt(match[1]) : 1;
-
-    if (quantidade <= 3) return PONTOS_CONFIG.COMUM;
-    if (quantidade <= 7) return PONTOS_CONFIG.GRANDE;
-    return PONTOS_CONFIG.MUITOS;
-  },
-
-  creditarPontos: (coleta) => {
-    if (pontosService.jaFoiPontuada(coleta.id)) return 0;
-
-    const pontosGanhos = pontosService.calcularPontos(coleta);
-    const extratoAtual = pontosService.getExtrato();
-    const pontuadas = JSON.parse(localStorage.getItem(STORAGE_KEYS.PONTUADAS) || "[]");
-    const saldoAtual = pontosService.getPontos();
-
-    let bonus = 0;
-    if (pontuadas.length === 0) {
-      bonus = PONTOS_CONFIG.BONUS_PRIMEIRA;
+    let avisados = null;
+    try {
+      avisados = JSON.parse(localStorage.getItem(CHAVE_AVISADOS));
+    } catch {
+      avisados = null;
     }
 
-    const totalGanhos = pontosGanhos + bonus;
-    const novoSaldo = saldoAtual + totalGanhos;
+    const primeiraVez = !Array.isArray(avisados);
+    const jaAvisados = new Set(primeiraVez ? [] : avisados);
+    const novos = primeiraVez ? [] : lancamentos.filter((l) => !jaAvisados.has(l.id));
 
-    // Atualiza saldo
-    localStorage.setItem(STORAGE_KEYS.PONTOS, novoSaldo.toString());
+    try {
+      localStorage.setItem(CHAVE_AVISADOS, JSON.stringify(lancamentos.map((l) => l.id)));
+    } catch {
+      // Sem localStorage o aviso pode repetir; os pontos não mudam por isso
+    }
 
-    // Atualiza IDs pontuados
-    pontuadas.push(coleta.id);
-    localStorage.setItem(STORAGE_KEYS.PONTUADAS, JSON.stringify(pontuadas));
-
-    // Atualiza Extrato
-    const novoRegistro = {
-      data: new Date().toLocaleDateString("pt-BR"),
-      descricao: `Coleta #${coleta.id} concluída${bonus > 0 ? " (Bônus 1ª Coleta)" : ""}`,
-      pontos: `+${totalGanhos} PTS`,
-      timestamp: new Date().getTime()
-    };
-    
-    localStorage.setItem(STORAGE_KEYS.LOG, JSON.stringify([novoRegistro, ...extratoAtual]));
-
-    // Dispara evento para o Perfil atualizar
-    window.dispatchEvent(new CustomEvent("pontosAtualizados", { detail: { saldo: novoSaldo } }));
-
-    return totalGanhos;
+    return novos;
   },
 };
 

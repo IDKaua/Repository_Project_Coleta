@@ -4,6 +4,8 @@ import com.coleta.backend.model.Coleta;
 import com.coleta.backend.model.Coletor;
 import com.coleta.backend.model.Usuario;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 // O que as telas recebem de uma coleta, e NADA além disso.
@@ -22,9 +24,12 @@ public record ColetaResponse(
         String telefone,
         String tipoResiduo,
         String descricao,
+        Integer quantidade,
         String status,
         Double latitude,
         Double longitude,
+        LocalDate dataAgendamento,
+        LocalTime horaAgendamento,
         MoradorResumo morador,
         ColetorResumo coletor,
         // Só os ids: cada foto se busca em /api/coletas/{id}/fotos/{fotoId}
@@ -49,9 +54,12 @@ public record ColetaResponse(
                 coleta.getTelefone(),
                 coleta.getTipoResiduo(),
                 coleta.getDescricao(),
+                coleta.getQuantidade(),
                 coleta.getStatus(),
                 coleta.getLatitude(),
                 coleta.getLongitude(),
+                coleta.getDataAgendamento(),
+                coleta.getHoraAgendamento(),
                 resumir(coleta.getMorador()),
                 resumir(coleta.getColetor()),
                 fotos);

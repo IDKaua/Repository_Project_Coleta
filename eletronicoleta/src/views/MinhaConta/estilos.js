@@ -12,7 +12,7 @@
 /** Cartão branco que envolve cada painel. */
 export const CARTAO =
   "mb-5 w-full max-w-[800px] rounded-[20px] border border-[#e8e8e8] bg-white " +
-  "p-10 shadow-[0_10px_30px_rgba(0,0,0,0.08)]";
+  "p-5 shadow-[0_10px_30px_rgba(0,0,0,0.08)] md:p-10";
 
 /** Título centralizado no topo de cada painel. */
 export const TITULO_SECAO =

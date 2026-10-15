@@ -1,23 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import { PARCEIROS } from "../../constants/parceiros";
 
-/**
- * Empresas parceiras, divididas em dois grupos que se alternam na tela.
- * Cada logo é reproduzida com as cores da própria marca.
- */
-const GRUPOS_DE_PARCEIROS = [
-  [
-    { nome: "SESI SENAI", fundo: "#d0e8f5", texto: "#1a5a8a", rotulo: "SESI|SENAI" },
-    { nome: "Gerdau", fundo: "#f5c200", texto: "#003087", rotulo: "GO GERDAU" },
-    { nome: "Grau", fundo: "#5aaa3a", texto: "#ffffff", rotulo: "grau técnico" },
-    { nome: "Walmart", fundo: "#ffffff", texto: "#0071ce", rotulo: "Walmart ✦" },
-  ],
-  [
-    { nome: "Shopee", fundo: "#ffffff", texto: "#ee4d2d", rotulo: "🛍 Shopee" },
-    { nome: "C&A", fundo: "#ffffff", texto: "#003087", rotulo: "C&A" },
-    { nome: "Natura", fundo: "#ffffff", texto: "#2e7d32", rotulo: "🌿 natura" },
-    { nome: "Nestlé", fundo: "#ffffff", texto: "#c8102e", rotulo: "🌺 Nestlé" },
-  ],
-];
+/** Empresas parceiras, divididas em dois grupos que se alternam na tela. */
+const GRUPOS_DE_PARCEIROS = [PARCEIROS.slice(0, 4), PARCEIROS.slice(4)];
 
 /** Tempo que cada grupo fica visível antes da troca. */
 const INTERVALO_DA_TROCA_MS = 3000;

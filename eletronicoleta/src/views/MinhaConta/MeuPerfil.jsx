@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import pontosService from "../../services/pontosService";
 import { requisitar, rotas, urlDaFotoDePerfil } from "../../services/api";
 import { reduzirImagem } from "../../services/imagens";
-import { lerUsuarioLogado, salvarUsuarioLogado } from "../../services/autenticacao";
+import { EVENTOS, lerUsuarioLogado, salvarUsuarioLogado } from "../../services/autenticacao";
 import { BOTAO_ACAO, CARTAO, TITULO_SECAO } from "./estilos";
 
 /* --------------------------------------------------------------------------
@@ -107,8 +107,8 @@ const MeuPerfil = () => {
 
   const [foto, setFoto] = useState(() => urlDaFotoDePerfil(lerUsuarioLogado()));
   const [mostrarExtrato, setMostrarExtrato] = useState(false);
-  const [saldo, setSaldo] = useState(pontosService.getPontos());
-  const [extrato, setExtrato] = useState(pontosService.getExtrato());
+  const [saldo, setSaldo] = useState(0);
+  const [extrato, setExtrato] = useState([]);
 
   const [form, setForm] = useState(montarFormularioInicial);
   const [editando, setEditando] = useState({ nome: false, email: false, telefone: false });
@@ -116,22 +116,24 @@ const MeuPerfil = () => {
   const [salvando, setSalvando] = useState(false);
 
   /**
-   * Fica de olho em mudanças no saldo de pontos — que pode ser creditado pela
-   * tela mãe enquanto esta está aberta, ou por outra aba do navegador.
+   * Busca o saldo ao abrir e de novo sempre que a tela mãe descobre pontos
+   * novos (ela confere o extrato de tempos em tempos).
    */
   useEffect(() => {
-    const atualizarPontos = () => {
-      setSaldo(pontosService.getPontos());
-      setExtrato(pontosService.getExtrato());
+    const atualizarPontos = async () => {
+      try {
+        const { saldo, lancamentos } = await pontosService.buscar();
+        setSaldo(saldo ?? 0);
+        setExtrato(lancamentos ?? []);
+      } catch (erro) {
+        console.error("Erro ao buscar os pontos:", erro);
+      }
     };
 
-    window.addEventListener("pontosAtualizados", atualizarPontos);
-    window.addEventListener("storage", atualizarPontos);
+    atualizarPontos();
+    window.addEventListener(EVENTOS.PONTOS_ATUALIZADOS, atualizarPontos);
 
-    return () => {
-      window.removeEventListener("pontosAtualizados", atualizarPontos);
-      window.removeEventListener("storage", atualizarPontos);
-    };
+    return () => window.removeEventListener(EVENTOS.PONTOS_ATUALIZADOS, atualizarPontos);
   }, []);
 
   /**
@@ -275,7 +277,9 @@ const MeuPerfil = () => {
 
       {/* ---------- Extrato de pontos ---------- */}
       {mostrarExtrato && (
-        <div className="mb-5 mt-[60px] rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-4">
+        /* Os 60px de cima só existem para o extrato não ficar embaixo do saldo,
+           que no desktop flutua no canto. No celular o saldo já vem antes. */
+        <div className="mb-5 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-4 md:mt-[60px]">
           <h4 className="m-0 mb-3 text-[13px] font-bold text-[#374151]">
             Extrato de Pontos
           </h4>
@@ -296,16 +300,21 @@ const MeuPerfil = () => {
 
             <tbody>
               {extrato.length > 0 ? (
-                extrato.map((item, indice) => (
-                  <tr key={indice} className="last:[&>td]:border-b-0">
+                extrato.map((item) => (
+                  <tr key={item.id} className="last:[&>td]:border-b-0">
                     <td className="border-b border-[#f3f4f6] px-3 py-[9px] text-[#374151]">
-                      {item.data}
+                      {pontosService.formatarData(item.criadoEm)}
                     </td>
                     <td className="border-b border-[#f3f4f6] px-3 py-[9px] text-[#374151]">
                       {item.descricao}
                     </td>
-                    <td className="border-b border-[#f3f4f6] px-3 py-[9px] font-bold text-eco-600">
-                      {item.pontos}
+                    {/* Coletas somam (verde); trocas na loja vêm negativas (vermelho) */}
+                    <td
+                      className={`border-b border-[#f3f4f6] px-3 py-[9px] font-bold
+                                  ${item.pontos < 0 ? "text-[#dc2626]" : "text-eco-600"}`}
+                    >
+                      {item.pontos > 0 ? "+" : ""}
+                      {pontosService.formatarPontos(item.pontos)}
                     </td>
                   </tr>
                 ))

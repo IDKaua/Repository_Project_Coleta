@@ -51,7 +51,9 @@ const Campanha = () => {
 
   return (
     <>
-      <section className="py-[100px] text-center">
+      {/* 100px de respiro só a partir de md: no celular, somado ao pb-20 da
+          seção de fora, virava um vazio de quase 200px antes de "Sobre Nós" */}
+      <section className="py-12 text-center md:py-[100px]">
         <header>
           <h2 className="mb-[15px] text-[2rem] font-extrabold text-black">
             CAMPANHA DE CONSCIENTIZAÇÃO

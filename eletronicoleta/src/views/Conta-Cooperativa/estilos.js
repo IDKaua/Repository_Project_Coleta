@@ -14,8 +14,9 @@ export const BOTAO_SALVAR =
   "mx-auto mt-5 block cursor-pointer rounded-lg border-0 bg-[#374151] px-7 py-[11px] " +
   "text-sm font-bold text-white transition-colors duration-200 hover:bg-[#1f2937]";
 
-/** Tabela do histórico de coletas. */
-export const TABELA = "mt-2 w-full border-collapse text-sm";
+/** Tabela do histórico de coletas. No celular vira uma pilha de cartões
+    (index.css, seção 4): cada célula precisa do atributo data-rotulo. */
+export const TABELA = "tabela-cartoes mt-2 w-full border-collapse text-sm";
 
 /** Cabeçalho da tabela. */
 export const CELULA_CABECALHO =

@@ -1,4 +1,5 @@
 import React from "react";
+import { hojeNoFormatoDoCampo } from "../../services/agendamento";
 import { CAIXA_DO_ICONE, CAMPO_COM_ICONE, CARTAO_COLETA } from "./estilos";
 
 /* Os campos de data e hora usam fonte do sistema de propósito: os seletores
@@ -30,7 +31,12 @@ const Agendamento = ({ formData, handleChange }) => (
       </div>
     </div>
 
-    <div className="mb-3 mt-2.5 flex gap-2.5">
+    {/* No celular data e hora ficam um embaixo do outro: lado a lado a data
+        não cabia e aparecia cortada */}
+    {/* A altura fixa (h-[42px]) é o que deixa a caixa do ícone, que usa h-full,
+        ocupar a altura do campo também na coluna. Na linha ela herdava a
+        altura esticada da própria linha. */}
+    <div className="mb-3 mt-2.5 flex flex-col gap-0 sm:flex-row sm:gap-2.5 [&>div]:h-[42px]">
       <div className={`${CAMPO_COM_ICONE} w-full`}>
         <div className={CAIXA_DO_ICONE}>
           <i className="fas fa-calendar-alt"></i>
@@ -40,6 +46,7 @@ const Agendamento = ({ formData, handleChange }) => (
           name="data"
           value={formData.data}
           onChange={handleChange}
+          min={hojeNoFormatoDoCampo()}
           required
           aria-label="Data da coleta"
           className={CAMPO_DE_TEMPO}

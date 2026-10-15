@@ -12,6 +12,7 @@ import ContaCooperativa from "./views/Conta-Cooperativa/ContaCooperativa";
 import MapaCooperativa from "./views/Mapa-cooperativa/MapaCooperativa";
 import MinhaConta from "./views/MinhaConta/MinhaConta";
 import Coletor from "./views/Coletor/Coletor";
+import Loja from "./views/Loja/Loja";
 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -26,6 +27,8 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Cadastro />} />
+        {/* Aberta a todos; trocar exige ser morador, e a própria tela trata */}
+        <Route path="/loja" element={<Loja />} />
 
         {/* Rotas protegidas - Usuário/Morador */}
         <Route

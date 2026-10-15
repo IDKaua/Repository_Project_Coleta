@@ -187,16 +187,19 @@ const SolicitarColeta = () => {
       return;
     }
 
-    /* O back-end guarda a coleta com campos soltos, sem estrutura para itens:
-       por isso quantidade, porte e agendamento são concatenados na descrição. */
+    /* O porte ainda não tem campo no back-end: vai escrito na descrição, junto
+       com a quantidade, porque o painel da cooperativa lê os dois de lá. */
     const dadosParaApi = {
       nome: usuarioLogado.nome || "Cliente",
       endereco: `${enderecoFormatado} (Ref: ${formData.ponto_referencia})`,
       telefone: formData.telefone || usuarioLogado.telefone || "",
       tipoResiduo: formData.tipo_residuo,
-      descricao: `Coleta de ${formData.quantidade} item(ns) porte ${formData.porte}. Agendamento: ${formData.data || ""} ${formData.hora || ""}`,
+      descricao: `Coleta de ${formData.quantidade} item(ns) porte ${formData.porte}.`,
+      quantidade: Number(formData.quantidade),
       latitude: posicaoExata[0],
       longitude: posicaoExata[1],
+      dataAgendamento: formData.data,
+      horaAgendamento: formData.hora,
     };
 
     setEnviando(true);
@@ -248,7 +251,8 @@ const SolicitarColeta = () => {
     <div className="min-h-screen w-full overflow-x-hidden bg-[#dcf2e3] pb-[50px] pt-cabecalho text-carvao-900">
       <main className="mx-auto w-full max-w-[1100px] px-5">
         <h1
-          className="mb-10 mt-6 w-full text-center text-[2rem] font-bold uppercase tracking-[4px]
+          className="mb-8 mt-6 w-full text-center text-[1.5rem] font-bold uppercase leading-tight tracking-[2px]
+                     md:mb-10 md:text-[2rem] md:tracking-[4px]
                      text-carvao-800 [text-shadow:1px_1px_2px_rgba(0,0,0,0.2)]
                      font-['Segoe_UI',Roboto,Helvetica,Arial,sans-serif]"
         >
@@ -327,7 +331,7 @@ const SolicitarColeta = () => {
           <button
             type="submit"
             disabled={enviando}
-            className="mx-auto mb-2.5 mt-10 block w-fit min-w-[300px] cursor-pointer
+            className="mx-auto mb-2.5 mt-10 block w-full cursor-pointer sm:w-fit sm:min-w-[300px]
                        rounded-lg border-0 bg-eco-600 px-10 py-[15px] font-bold uppercase
                        text-white transition-colors duration-300 hover:bg-[#367537]
                        disabled:cursor-wait disabled:opacity-60"

@@ -5,6 +5,7 @@
      1. A carga do Tailwind CSS v4
      2. Os tokens de design do projeto (cores, fontes, sombras)
      3. O reset e os estilos globais que valem para a aplicação inteira
+     4. As tabelas que viram cartões no celular (usadas em várias telas)
 
    Regra de ouro: estilo específico de uma tela NÃO entra aqui. Ou vira classe
    utilitária do Tailwind no próprio componente, ou fica no CSS daquela tela.
@@ -470,5 +471,67 @@
     h2 {
       font-size: 20px;
     }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. TABELAS QUE VIRAM CARTÕES NO CELULAR
+   --------------------------------------------------------------------------
+   Abaixo de 640px, uma tabela com a classe `tabela-cartoes` deixa de ser
+   tabela: cada linha vira um cartão, e cada célula uma linha "Rótulo  valor".
+   O rótulo vem do atributo data-rotulo da célula. Célula sem data-rotulo
+   (a dos botões de ação) ocupa a linha inteira, centralizada.
+
+   Antes as tabelas do painel rolavam para o lado dentro do cartão, e a coluna
+   de ação, onde ficam Aceitar, Recusar e Atribuir, começava fora da tela.
+
+   FORA de camada de propósito (veja a seção 3): precisa vencer utilitários
+   como `text-center` que as células já têm.
+   -------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .tabela-cartoes thead {
+    display: none;
+  }
+
+  .tabela-cartoes,
+  .tabela-cartoes tbody,
+  .tabela-cartoes tr {
+    display: block;
+    width: 100%;
+  }
+
+  .tabela-cartoes tr {
+    margin-bottom: 12px;
+    border: 1px solid #e8eee9;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .tabela-cartoes td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+
+  .tabela-cartoes td:last-child {
+    border-bottom: 0;
+  }
+
+  .tabela-cartoes td[data-rotulo]::before {
+    content: attr(data-rotulo);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #6b7280;
+  }
+
+  .tabela-cartoes td:not([data-rotulo]) {
+    justify-content: center;
+    text-align: center;
   }
 }

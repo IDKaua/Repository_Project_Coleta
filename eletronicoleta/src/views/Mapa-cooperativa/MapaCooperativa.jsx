@@ -124,9 +124,9 @@ export default function MapaOperacional({ embedded = false }) {
           </aside>
         )}
 
-        <main className="flex flex-1 flex-col gap-[18px] overflow-auto p-7 pb-5">
+        <main className="flex min-w-0 flex-1 flex-col gap-[18px] overflow-auto p-2 pb-5 md:p-7">
           <div className="mb-1">
-            <h1 className="-mt-5 text-2xl font-black uppercase tracking-[2px] text-carvao-900">
+            <h1 className="mt-0 text-xl font-black uppercase leading-tight tracking-[1px] text-carvao-900 md:-mt-5 md:text-2xl md:tracking-[2px]">
               Monitoramento urbano{" "}
               <span className="font-medium tracking-[1px]">- Maceió/AL</span>
             </h1>

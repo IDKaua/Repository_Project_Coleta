@@ -21,6 +21,7 @@ const COLUNAS = [
   "Tipo Equipamento",
   "Quantidade",
   "Porte (Triagem)",
+  "Agendamento",
   "Ação",
 ];
 
@@ -66,19 +67,24 @@ const FilaColetas = forwardRef(({ coletas, onSelectColeta, onExcluir }, ref) => 
 
             return (
               <tr key={coleta.id} className="hover:bg-[#f9fafb]">
-                <td className={CELULA}>
+                {/* data-rotulo: o nome da coluna no cartão do celular */}
+                <td className={CELULA} data-rotulo="Solicitação">
                   <span className={ETIQUETA_ID}>#{coleta.id}</span>
                 </td>
 
-                <td className={CELULA}>
-                  {coleta.tipoEquipamento}
-                  <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+                <td className={CELULA} data-rotulo="Equipamento">
+                  <div>
+                    {coleta.tipoEquipamento}
+                    <FotosDaColeta coletaId={coleta.id} fotos={coleta.fotos} />
+                  </div>
                 </td>
-                <td className={CELULA}>{coleta.quantidade}</td>
+                <td className={CELULA} data-rotulo="Quantidade">{coleta.quantidade}</td>
 
-                <td className={CELULA}>
+                <td className={CELULA} data-rotulo="Porte">
                   <span className={`${ETIQUETA} ${corDoPorte}`}>{coleta.porte}</span>
                 </td>
+
+                <td className={CELULA} data-rotulo="Agendamento">{coleta.agendamento}</td>
 
                 <td className={CELULA}>
                   <div className="flex items-center justify-center gap-2.5">

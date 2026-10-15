@@ -386,7 +386,9 @@ const Cadastro = () => {
                 value={formData.estado}
                 onChange={handleChange}
                 required
-                className="w-full rounded-lg border border-[#ddd] bg-white p-3 text-sm text-[#333]"
+                /* Mesma altura dos campos de texto (p-2.5 e borda de 5px de
+                   raio): com p-3 a caixa da UF ficava mais alta que a Cidade */
+                className={`${CLASSES_CAMPO} bg-white text-[#333]`}
               >
                 <option value="">UF</option>
                 {SIGLAS_DAS_UFS.map((uf) => (

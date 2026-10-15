@@ -86,7 +86,7 @@ const SobreNos = () => {
       <section
         id="sobre"
         ref={refSecao}
-        className={`relative z-10 pb-[100px] pt-20 text-center
+        className={`relative z-10 pb-14 pt-12 text-center md:pb-[100px] md:pt-20
                     transition-[opacity,transform] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]
                     ${secaoVisivel ? "translate-y-0 opacity-100" : "translate-y-[60px] opacity-0"}`}
       >

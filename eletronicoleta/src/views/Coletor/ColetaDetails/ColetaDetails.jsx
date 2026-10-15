@@ -1,5 +1,6 @@
 import React from "react";
 import FotosDaColeta from "../../../components/FotosDaColeta/FotosDaColeta";
+import { formatarData, formatarHora } from "../../../services/agendamento";
 
 /** Cartão branco base dos dois blocos desta coluna. */
 const CARTAO =
@@ -12,9 +13,9 @@ const TITULO_RESUMO =
 /**
  * Coluna com as instruções da coleta e o resumo do que será recolhido.
  *
- * Tem dois estados bem diferentes: antes da coleta mostra o horário limite num
- * cartão verde-claro; depois de concluída o cartão vira verde forte com a
- * mensagem de parabéns.
+ * Tem dois estados bem diferentes: antes da coleta mostra o dia e a hora que o
+ * morador agendou num cartão verde-claro; depois de concluída o cartão vira
+ * verde forte com a mensagem de parabéns.
  *
  * @param {object}  coleta     Coleta atribuída, ou null.
  * @param {boolean} coletado   Verdadeiro depois que o coletor chega ao destino.
@@ -92,8 +93,14 @@ function ColetaDetails({ coleta, coletado, carregando }) {
             </>
           ) : (
             <>
-              <p className="m-0 mb-1 text-xs text-[#666]">Coletar até:</p>
-              <p className="m-0 text-[26px] font-bold text-eco-700 md:text-[30px]">12:00</p>
+              <p className="m-0 mb-1 text-xs text-[#666]">
+                {coleta.dataAgendamento
+                  ? `Agendada para ${formatarData(coleta.dataAgendamento)}`
+                  : "Horário da coleta:"}
+              </p>
+              <p className="m-0 text-[26px] font-bold text-eco-700 md:text-[30px]">
+                {formatarHora(coleta.horaAgendamento) || "A combinar"}
+              </p>
             </>
           )}
         </div>

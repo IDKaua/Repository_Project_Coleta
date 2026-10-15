@@ -73,6 +73,14 @@ export const rotas = {
   posicaoDaColeta: (coletaId) =>
     `${API_URL}/api/coletas/${coletaId}/posicao`,
   solicitarColeta: () => `${API_URL}/api/coletas/solicitar`,
+  // Saldo e extrato de pontos do morador logado
+  pontos: () => `${API_URL}/api/pontos`,
+
+  /* ----- Loja -----
+     A vitrine é pública; trocar e ver os próprios cupons exige ser morador. */
+  cuponsDaLoja: () => `${API_URL}/api/loja/cupons`,
+  trocarCupom: (cupomId) => `${API_URL}/api/loja/cupons/${cupomId}/trocar`,
+  meusCupons: () => `${API_URL}/api/loja/meus-cupons`,
   // POST (multipart, campo "fotos") anexa as fotos do material
   fotosDaColeta: (coletaId) => `${API_URL}/api/coletas/${coletaId}/fotos`,
   // A imagem de uma foto, para usar direto no src de um <img>
