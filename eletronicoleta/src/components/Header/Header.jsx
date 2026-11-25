@@ -176,11 +176,11 @@ const Header = () => {
   /** Painel correspondente ao perfil de quem está logado. */
   const linkDoPainel = rotaDoPainel(usuarioLogado);
 
-  /* O coletor não tem tela de perfil separada: o painel dele já mostra os
-     próprios dados, então o avatar aponta para o mesmo lugar. */
   const linkDoPerfil =
     usuarioLogado?.tipoUsuario === "COOPERATIVA"
       ? "/conta-cooperativa"
+      : usuarioLogado?.tipoUsuario === "COLETOR"
+      ? "/conta-coletor"
       : linkDoPainel;
 
   /**
@@ -242,6 +242,9 @@ const Header = () => {
 
   /** O atalho de rastreio aparece só para o morador com coleta em andamento. */
   const mostrarRastreio = temColetaAtiva && usuarioLogado?.tipoUsuario === "MORADOR";
+
+  /** O atalho Minha Rota aparece para o coletor acessar o mapa/rota atual. */
+  const mostrarMinhaRota = usuarioLogado?.tipoUsuario === "COLETOR";
 
   /** Foto de perfil, ou o ícone padrão quando não há foto. */
   const avatar = urlDaFotoDePerfil(usuarioLogado) ? (
@@ -317,6 +320,18 @@ const Header = () => {
                 </Link>
               )}
 
+              {mostrarMinhaRota && (
+                <Link
+                  to="/coletor"
+                  title="Minha Rota"
+                  className="flex items-center gap-2 rounded-md px-[15px] py-2 text-white
+                             no-underline transition-colors duration-300 hover:bg-white/10"
+                >
+                  <i className="fas fa-route"></i>
+                  <span>Minha Rota</span>
+                </Link>
+              )}
+
               {/* Avatar e saudação — levam ao perfil do usuário */}
               <Link
                 to={linkDoPerfil}
@@ -363,6 +378,18 @@ const Header = () => {
                          no-underline transition-colors duration-300 hover:bg-white/10"
             >
               <i className="fas fa-map-location-dot"></i>
+            </Link>
+          )}
+
+          {mostrarMinhaRota && (
+            <Link
+              to="/coletor"
+              onClick={fecharMenu}
+              aria-label="Minha Rota"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-[1.2rem] text-white
+                         no-underline transition-colors duration-300 hover:bg-white/10"
+            >
+              <i className="fas fa-route"></i>
             </Link>
           )}
 

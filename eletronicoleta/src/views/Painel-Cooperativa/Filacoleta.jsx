@@ -21,7 +21,7 @@ const COLUNAS = [
   "ID Solicitação",
   "Tipo Equipamento",
   "Quantidade",
-  "Porte (Triagem)",
+  "Porte",
   "Agendamento",
   "Ação",
 ];
@@ -64,24 +64,18 @@ const FilaColetas = forwardRef(({ coletas, onSelectColeta, onIniciarTriagem, onC
         );
 
       case STATUS.COLETADO:
-        return (
-          <button type="button" onClick={() => onIniciarTriagem(coleta.id)} className={BOTAO_NOVO}>
-            Iniciar Triagem
-          </button>
-        );
-
       case STATUS.EM_TRIAGEM:
+      case STATUS.DESTINADO:
         return (
-          <button type="button" onClick={() => onConcluirTriagem(coleta.id)} className={BOTAO_NOVO}>
-            Concluir Triagem
-          </button>
+          <span className="inline-block rounded-lg bg-[#dcfce7] px-3 py-2 text-center text-xs font-bold text-[#15803d]">
+            Coleta Concluída
+          </span>
         );
 
       default:
         return (
           <span className={`${ETIQUETA} bg-[#2ecc71] text-white`}>
             {coleta.status}
-            {coleta.destino ? ` · ${coleta.destino}` : ""}
           </span>
         );
     }

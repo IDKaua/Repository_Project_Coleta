@@ -17,13 +17,18 @@ import com.coleta.backend.repository.CooperativaRepository;
 import com.coleta.backend.repository.FotoColetaRepository;
 import com.coleta.backend.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 // Regras das coletas. Quem decide o que pode acontecer com uma coleta é aqui;
 // o Controller só recebe o pedido e devolve a resposta HTTP.
@@ -53,6 +58,10 @@ public class ColetaService {
 
     @Autowired
     private PontosService pontosService;
+
+    @Autowired(required = false)
+    @Lazy
+    private SimpMessagingTemplate messagingTemplate;
 
     /* Monta a coleta do zero, campo por campo, a partir do que a tela mandou.
      * O id nunca vem de fora, então o save() só pode criar uma coleta nova. E
@@ -144,6 +153,28 @@ public class ColetaService {
         coletaRepository.save(coleta);
 
         pontosService.creditar(coleta);
+        notificarCooperativa(coleta, "CONCLUIDA");
+    }
+
+    private void notificarCooperativa(Coleta coleta, String evento) {
+        if (messagingTemplate == null || coleta.getCooperativa() == null) return;
+        Long cooperativaId = coleta.getCooperativa().getId();
+        Map<String, Object> payload = Map.of(
+                "coletaId", coleta.getId(),
+                "status", coleta.getStatus().codigo(),
+                "evento", evento
+        );
+        Runnable envio = () -> messagingTemplate.convertAndSend("/topic/cooperativa/" + cooperativaId, (Object) payload);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    envio.run();
+                }
+            });
+        } else {
+            envio.run();
+        }
     }
 
     /* Triagem: a cooperativa recebeu o material e começou a separar.

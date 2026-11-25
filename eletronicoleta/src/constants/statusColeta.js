@@ -27,14 +27,16 @@ export const ehAtiva = (status) =>
 export const ETAPAS = [
   { status: STATUS.PENDENTE, rotulo: "Solicitada", campo: "solicitadaEm" },
   { status: STATUS.EM_ANDAMENTO, rotulo: "Coletor a caminho", campo: "atribuidaEm" },
-  { status: STATUS.COLETADO, rotulo: "Coletada", campo: "coletadaEm" },
-  { status: STATUS.EM_TRIAGEM, rotulo: "Em triagem", campo: "triagemIniciadaEm" },
-  { status: STATUS.DESTINADO, rotulo: "Destinada", campo: "destinadaEm" },
+  { status: STATUS.COLETADO, rotulo: "Coleta concluída", campo: "coletadaEm" },
 ];
 
-/** Posição da etapa na linha do tempo (0 a 4), ou 0 se o status é desconhecido. */
-export const indiceDaEtapa = (status) =>
-  Math.max(0, ETAPAS.findIndex((etapa) => etapa.status === status));
+/** Posição da etapa na linha do tempo (0 a 2), ou 0 se o status é desconhecido. */
+export const indiceDaEtapa = (status) => {
+  if (status === STATUS.EM_TRIAGEM || status === STATUS.DESTINADO) {
+    return ETAPAS.length - 1;
+  }
+  return Math.max(0, ETAPAS.findIndex((etapa) => etapa.status === status));
+};
 
 /** Destinos possíveis ao fim da triagem (DestinoColeta.java). */
 export const DESTINOS = [

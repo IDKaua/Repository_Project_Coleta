@@ -24,6 +24,7 @@ import java.security.Principal;
 public class RastreioChannelInterceptor implements ChannelInterceptor {
 
     private static final String PREFIXO = "/topic/rastreio/";
+    private static final String PREFIXO_COOPERATIVA = "/topic/cooperativa/";
 
     private final ColetaService coletaService;
 
@@ -43,7 +44,23 @@ public class RastreioChannelInterceptor implements ChannelInterceptor {
         }
 
         String destino = cabecalho.getDestination();
-        if (destino == null || !destino.startsWith(PREFIXO)) {
+        if (destino == null) {
+            return mensagem;
+        }
+
+        if (destino.startsWith(PREFIXO_COOPERATIVA)) {
+            Principal remetente = cabecalho.getUser();
+            if (!(remetente instanceof UsuarioPrincipal principal)) {
+                return null;
+            }
+            Long cooperativaId = extrairId(destino, PREFIXO_COOPERATIVA);
+            if (cooperativaId == null || !cooperativaId.equals(principal.usuario().id())) {
+                return null;
+            }
+            return mensagem;
+        }
+
+        if (!destino.startsWith(PREFIXO)) {
             return mensagem;
         }
 
@@ -52,7 +69,7 @@ public class RastreioChannelInterceptor implements ChannelInterceptor {
             return null;
         }
 
-        Long coletaId = extrairId(destino);
+        Long coletaId = extrairId(destino, PREFIXO);
         if (coletaId == null || !coletaService.podeAcompanhar(coletaId, principal.usuario().id())) {
             // Devolver null derruba a assinatura sem entregar nada
             return null;
@@ -61,9 +78,9 @@ public class RastreioChannelInterceptor implements ChannelInterceptor {
         return mensagem;
     }
 
-    private Long extrairId(String destino) {
+    private Long extrairId(String destino, String prefixo) {
         try {
-            return Long.valueOf(destino.substring(PREFIXO.length()));
+            return Long.valueOf(destino.substring(prefixo.length()));
         } catch (NumberFormatException e) {
             return null;
         }

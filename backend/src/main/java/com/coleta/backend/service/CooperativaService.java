@@ -134,6 +134,12 @@ public class CooperativaService {
                 .setParameter("id", coletorId)
                 .executeUpdate();
 
+        // Volta a ser morador: recupera o perfil de usuário comum, podendo
+        // solicitar coletas e acessar a loja normalmente.
+        entityManager.createNativeQuery("UPDATE usuario SET tipo_usuario = 'MORADOR' WHERE id = :id")
+                .setParameter("id", coletorId)
+                .executeUpdate();
+
         entityManager.flush();
         entityManager.clear();
     }

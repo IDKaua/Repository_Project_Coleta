@@ -12,6 +12,7 @@ import ContaCooperativa from "./views/Conta-Cooperativa/ContaCooperativa";
 import MapaCooperativa from "./views/Mapa-cooperativa/MapaCooperativa";
 import MinhaConta from "./views/MinhaConta/MinhaConta";
 import Coletor from "./views/Coletor/Coletor";
+import ContaColetor from "./views/Conta-Coletor/ContaColetor";
 import Loja from "./views/Loja/Loja";
 
 import { ToastContainer } from "react-toastify";
@@ -90,6 +91,12 @@ function App() {
           path="/coletor"
           element={
             <ProtectedRoute element={<Coletor />} requiredUserType="COLETOR" />
+          }
+        />
+        <Route
+          path="/conta-coletor"
+          element={
+            <ProtectedRoute element={<ContaColetor />} requiredUserType="COLETOR" />
           }
         />
       </Routes>

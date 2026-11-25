@@ -12,7 +12,8 @@ public record ColetorResponse(
         String nome,
         String documento,
         String email,
-        String placaVeiculo
+        String placaVeiculo,
+        String cooperativaNome
 ) {
 
     public static ColetorResponse de(Coletor coletor) {
@@ -21,6 +22,7 @@ public record ColetorResponse(
                 coletor.getNome(),
                 coletor.getDocumento(),
                 coletor.getEmail(),
-                coletor.getPlacaVeiculo());
+                coletor.getPlacaVeiculo(),
+                coletor.getCooperativa() == null ? null : coletor.getCooperativa().getNome());
     }
 }

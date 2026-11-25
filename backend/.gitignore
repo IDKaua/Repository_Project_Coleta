@@ -34,3 +34,4 @@ build/
 
 ### Credenciais locais — NUNCA versionar ###
 env.properties
+**/application.properties

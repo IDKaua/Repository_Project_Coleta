@@ -2,6 +2,8 @@ import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import SockJS from "sockjs-client";
+import { Stomp } from "@stomp/stompjs";
 
 import MenuLateral from "../../components/MenuLateral/MenuLateral";
 import MapaOperacional from "../Mapa-cooperativa/MapaCooperativa";
@@ -9,7 +11,7 @@ import FilaColetas from "./Filacoleta";
 import { ColetasRecusadas, MuralDeColetas } from "./MuralColetas";
 import { ListaColetores } from "./ListasTabelas";
 import { ListaPontosDeEntrega } from "./PontosDeEntrega";
-import { requisitar, rotas } from "../../services/api";
+import { requisitar, rotas, WS_URL } from "../../services/api";
 import { lerUsuarioLogado } from "../../services/autenticacao";
 import { formatarAgendamento } from "../../services/agendamento";
 import { DESTINOS, STATUS } from "../../constants/statusColeta";
@@ -23,13 +25,26 @@ const ITENS_DO_MENU = [
 /** De quanto em quanto tempo a fila de coletas é recarregada. */
 const INTERVALO_DE_ATUALIZACAO_MS = 10_000;
 
+/** Coletas concluídas somem da fila após 3 dias (continuam no histórico). */
+const PRAZO_OCULTAR_CONCLUIDA_MS = 3 * 24 * 60 * 60 * 1000;
+
 /** Traduz a etapa que o back-end manda para o rótulo exibido na fila. */
 const ROTULO_DO_STATUS = {
   [STATUS.PENDENTE]: "Pendente",
   [STATUS.EM_ANDAMENTO]: "Em andamento",
-  [STATUS.COLETADO]: "Recolhida",
-  [STATUS.EM_TRIAGEM]: "Em triagem",
-  [STATUS.DESTINADO]: "Destinada",
+  [STATUS.COLETADO]: "Coleta Concluída",
+  [STATUS.EM_TRIAGEM]: "Coleta Concluída",
+  [STATUS.DESTINADO]: "Coleta Concluída",
+};
+
+const deveExibirNaFila = (coleta) => {
+  const concluida =
+    coleta.codigoStatus === STATUS.COLETADO ||
+    coleta.codigoStatus === STATUS.EM_TRIAGEM ||
+    coleta.codigoStatus === STATUS.DESTINADO;
+
+  if (!concluida || !coleta.coletadaEm) return true;
+  return Date.now() - new Date(coleta.coletadaEm).getTime() < PRAZO_OCULTAR_CONCLUIDA_MS;
 };
 
 /**
@@ -52,6 +67,7 @@ const formatarColeta = (coleta) => ({
   status: ROTULO_DO_STATUS[coleta.status] ?? coleta.status,
   // A etapa como o back-end manda: é ela que decide a ação da fila
   codigoStatus: coleta.status,
+  coletadaEm: coleta.etapas?.coletadaEm ?? null,
   destino: coleta.destino,
   coletorAtribuido: coleta.coletor?.nome ?? null,
   // Ids das fotos do material, para as miniaturas
@@ -99,7 +115,7 @@ const PainelCooperativa = () => {
         requisitar(rotas.coletasRecusadas()),
       ]);
 
-      if (Array.isArray(minhas)) setColetas(minhas.map(formatarColeta));
+      if (Array.isArray(minhas)) setColetas(minhas.map(formatarColeta).filter(deveExibirNaFila));
       if (Array.isArray(abertas)) setDisponiveis(abertas.map(formatarColeta));
       if (Array.isArray(jaRecusadas)) setRecusadas(jaRecusadas.map(formatarColeta));
     } catch (erro) {
@@ -158,6 +174,27 @@ const PainelCooperativa = () => {
        cooperativa aceita: em até 10 segundos a lista é refeita pelo servidor. */
     const intervalo = setInterval(buscarColetas, INTERVALO_DE_ATUALIZACAO_MS);
     return () => clearInterval(intervalo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idDaCooperativa]);
+
+  /* Atualização instantânea (<1s) via WebSocket quando um coletor conclui a coleta. */
+  useEffect(() => {
+    if (!idDaCooperativa) return;
+
+    const socket = new SockJS(WS_URL);
+    const stompClient = Stomp.over(socket);
+    stompClient.debug = () => {};
+    stompClient.reconnect_delay = 5000;
+
+    stompClient.connect({}, () => {
+      stompClient.subscribe(`/topic/cooperativa/${idDaCooperativa}`, () => {
+        buscarColetas();
+      });
+    });
+
+    return () => {
+      if (stompClient.connected) stompClient.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDaCooperativa]);
 

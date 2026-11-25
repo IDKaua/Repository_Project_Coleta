@@ -109,6 +109,7 @@ export const rotas = {
 
   // ----- Cooperativas -----
   coletoresDaCooperativa: () => `${API_URL}/api/cooperativas/meus-coletores`,
+  perfilColetor: () => `${API_URL}/api/coletores/eu`,
   // Passo 1 do cadastro de coletor: achar a pessoa que já se cadastrou
   buscarCandidato: (documento) =>
     `${API_URL}/api/cooperativas/buscar-candidato?documento=${encodeURIComponent(documento)}`,
