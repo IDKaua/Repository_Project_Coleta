@@ -1,75 +1,111 @@
 import React, { useRef } from "react";
+import { CARTAO_COLETA } from "./estilos";
 
+/** Quantidade máxima de fotos aceitas por solicitação. */
+const MAXIMO_DE_FOTOS = 3;
+
+/**
+ * Cartão "Anexar Fotos": permite anexar até três imagens do material.
+ *
+ * Aqui as fotos só são escolhidas e exibidas. Quem as envia é a tela de
+ * solicitação, logo depois de criar a coleta. O limite de três é o mesmo do
+ * back-end (FotoService.MAXIMO_POR_COLETA).
+ *
+ * @param {Array}    fotos    Fotos já escolhidas ({ file, url }).
+ * @param {Function} setFotos Atualiza a lista de fotos.
+ */
 const UploadFotos = ({ fotos, setFotos }) => {
-  const fileInputRef = useRef(null);
+  const referenciaDoArquivo = useRef(null);
 
-  const handleFileChange = (e) => {
-    const files = Array.from(e.target.files);
-    if (fotos.length + files.length > 3) {
-      alert("Máximo de 3 fotos!");
+  /** Acrescenta os arquivos escolhidos, respeitando o limite de três. */
+  const handleFileChange = (evento) => {
+    const arquivos = Array.from(evento.target.files);
+
+    if (fotos.length + arquivos.length > MAXIMO_DE_FOTOS) {
+      alert(`Máximo de ${MAXIMO_DE_FOTOS} fotos!`);
       return;
     }
-    const novasFotos = files.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
+
+    const novasFotos = arquivos.map((arquivo) => ({
+      file: arquivo,
+      url: URL.createObjectURL(arquivo),
     }));
+
     setFotos([...fotos, ...novasFotos]);
-    e.target.value = "";
+
+    // Limpa o campo para que escolher o mesmo arquivo de novo dispare o evento.
+    evento.target.value = "";
   };
 
-  const removerFoto = (index, e) => {
-    e.stopPropagation();
-    setFotos(fotos.filter((_, i) => i !== index));
+  /**
+   * Remove uma foto da lista.
+   * O stopPropagation evita que o clique no "x" abra o seletor de arquivos,
+   * já que o botão fica dentro da área clicável da miniatura.
+   */
+  const removerFoto = (indice, evento) => {
+    evento.stopPropagation();
+    setFotos(fotos.filter((_, i) => i !== indice));
   };
+
+  const abrirSeletor = () => referenciaDoArquivo.current.click();
 
   return (
-    <section className="coleta-card upload-card-grande">
-      <div className="upload-content">
-        <div className="upload-text-center">
-          <i className="fas fa-camera" style={{ fontSize: "35px", color: "#4b5563" }}></i>
-          <h3 style={{ fontSize: "18px", margin: "10px 0" }}>Anexar Fotos</h3>
-          <p style={{ fontSize: "14px", color: "#666", margin: "10px 0" }}>
-            Anexe até 3 fotos do lixo eletrônico para ajudar na triagem
-          </p>
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            ref={fileInputRef}
-            style={{ display: "none" }}
-            onChange={handleFileChange}
-          />
-        </div>
+    <section className={CARTAO_COLETA}>
+      <div className="text-center">
+        <i className="fas fa-camera text-[35px] text-[#4b5563]"></i>
 
-        <div className="upload-right-side">
-          <div className="photo-placeholders">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="box-upload"
-                onClick={() => fileInputRef.current.click()}
-                style={{ cursor: "pointer", overflow: "hidden", width: "100px" }}
-              >
-                {fotos[i] ? (
-                  <div style={{ position: "relative", width: "100%", height: "100%" }}>
-                    <img
-                      src={fotos[i].url}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                      alt="Preview"
-                    />
-                    <button
-                      className="remover-foto"
-                      onClick={(e) => removerFoto(i, e)}
-                      style={{ position: "absolute", top: "4px", right: "4px" }}
-                    >✕</button>
-                  </div>
-                ) : (
-                  <i className="far fa-image" style={{ fontSize: "24px", color: "#ccc" }}></i>
-                )}
+        <h3 className="my-2.5 text-lg">Anexar Fotos</h3>
+
+        <p className="my-2.5 text-sm text-[#666]">
+          Anexe até {MAXIMO_DE_FOTOS} fotos do lixo eletrônico para ajudar na triagem
+        </p>
+
+        <input
+          type="file"
+          multiple
+          accept="image/*"
+          ref={referenciaDoArquivo}
+          onChange={handleFileChange}
+          className="hidden"
+        />
+      </div>
+
+      {/* Três espaços fixos: os vazios convidam ao clique, os preenchidos
+          mostram a miniatura com o botão de remover. */}
+      <div className="flex justify-center gap-[50px]">
+        {Array.from({ length: MAXIMO_DE_FOTOS }, (_, indice) => (
+          <div
+            key={indice}
+            onClick={abrirSeletor}
+            className="relative flex h-[100px] w-[100px] cursor-pointer items-center justify-center
+                       overflow-hidden rounded-lg border-2 border-dashed border-[#d1d5db]
+                       bg-[#f9fafb] text-[#9ca3af] transition-all duration-200
+                       hover:border-eco-600 hover:bg-eco-50 hover:text-eco-600"
+          >
+            {fotos[indice] ? (
+              <div className="relative h-full w-full">
+                <img
+                  src={fotos[indice].url}
+                  alt={`Foto ${indice + 1} do material`}
+                  className="h-full w-full object-cover"
+                />
+
+                <button
+                  type="button"
+                  onClick={(evento) => removerFoto(indice, evento)}
+                  aria-label={`Remover foto ${indice + 1}`}
+                  className="absolute right-1 top-1 z-10 flex h-5 w-5 cursor-pointer
+                             items-center justify-center rounded-full border-0 bg-[#ef4444]
+                             text-xs font-bold text-white shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+                >
+                  ✕
+                </button>
               </div>
-            ))}
+            ) : (
+              <i className="far fa-image text-2xl text-[#ccc]"></i>
+            )}
           </div>
-        </div>
+        ))}
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 package com.coleta.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -16,7 +17,13 @@ public class Usuario {
     private String documento; // Guarda o CPF se for morador, ou CNPJ se for cooperativa
     
     private String telefone;
+
+    // A senha fica guardada como hash do BCrypt, nunca como o usuário digitou.
+    // WRITE_ONLY quer dizer: o JSON que chega pode trazer a senha, mas o que sai nunca leva.
+    // Era assim que o /coletas/all entregava a senha de todo mundo sem precisar de login!
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String senha;
+
     private String tipoUsuario; // Vamos escrever "MORADOR" ou "COOPERATIVA" aqui
 
     // Campos de Endereço (juntando as duas telas)
@@ -28,6 +35,12 @@ public class Usuario {
     private String estado;
     private String complemento; // Opcional, para casos como "Casa", "Apartamento", etc.
     private String endereco;
+
+    // Quando a foto de perfil foi trocada pela última vez; null se não tem foto.
+    // A imagem fica na tabela foto_perfil. Este campo é o que deixa a tela
+    // saber se há foto sem precisar carregá-la, e serve de "versão" na URL
+    // para o navegador não mostrar a foto antiga guardada em cache.
+    private java.time.Instant fotoAtualizadaEm;
 
 
     // Getters e Setters
@@ -61,6 +74,8 @@ public class Usuario {
     public void setComplemento(String complemento) { this.complemento = complemento; }
     public String getEndereco() { return endereco; }
     public void setEndereco(String endereco) { this.endereco = endereco; }
+    public java.time.Instant getFotoAtualizadaEm() { return fotoAtualizadaEm; }
+    public void setFotoAtualizadaEm(java.time.Instant fotoAtualizadaEm) { this.fotoAtualizadaEm = fotoAtualizadaEm; }
 
     
 }

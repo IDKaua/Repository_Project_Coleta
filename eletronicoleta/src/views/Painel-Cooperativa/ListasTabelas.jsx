@@ -1,372 +1,380 @@
-import React, { useState, useEffect, forwardRef } from "react";
+import React, { useCallback, useEffect, useState, forwardRef } from "react";
+import Campo from "../../components/FormCampo/Formulario";
+import Swal from "sweetalert2";
+import { requisitar, rotas } from "../../services/api";
+import { lerUsuarioLogado } from "../../services/autenticacao";
+import {
+  BOTAO_CANCELAR,
+  BOTAO_EXCLUIR,
+  BOTAO_NOVO,
+  CABECALHO_CARTAO,
+  CARTAO_PAINEL,
+  CELULA,
+  CELULA_CABECALHO,
+  CORES_DA_ETIQUETA,
+  ETIQUETA,
+  TABELA,
+  TITULO_CARTAO,
+} from "./estilos";
 
-export const ListaColetores = forwardRef(({ onSelect, estaAtribuindo, onCancelar }, ref) => {
-  const [coletores, setColetores] = useState([
-    {
-      id: 1,
-      nome: "Carlos Silva",
-      cpf: "123.456.789-00",
-      email: "carlos@email.com",
-      status: "Ativo",
-      placaVeiculo: "ABC-1234",
-      cnh: "123456",
-    },
-    {
-      id: 2,
-      nome: "Ana Souza",
-      cpf: "987.654.321-00",
-      email: "ana@email.com",
-      status: "Em Rota",
-      placaVeiculo: "XYZ-5678",
-      cnh: "789012",
-    },
-    {
-      id: 3,
-      nome: "João Ferreira",
-      cpf: "456.123.789-00",
-      email: "joao@email.com",
-      status: "Inativo",
-      placaVeiculo: "DEF-9012",
-      cnh: "345678",
-    },
-  ]);
+/** Situação do coletor → cor da etiqueta. */
+const COR_DO_STATUS = {
+  Ativo: CORES_DA_ETIQUETA.verde,
+  "Em Rota": CORES_DA_ETIQUETA.ambar,
+};
 
-  const usuarioLogado = JSON.parse(localStorage.getItem("usuarioLogado"));
+/** Quantidade de dígitos de um CPF, usada na validação. */
+const DIGITOS_DO_CPF = 11;
 
-  const [mostrarForm, setMostrarForm] = useState(false);
-  const [formData, setFormData] = useState({
-    nome: "",
-    cpf: "",
-    email: "",
-  });
+/** Aplica a máscara de CPF: 000.000.000-00. */
+const formatarCPF = (valor) =>
+  valor
+    .replace(/\D/g, "")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 
-  const formatarCPF = (value) => {
-    return value
-      .replace(/\D/g, "")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-  };
+/**
+ * Lista de coletores da cooperativa.
+ *
+ * Tem dois modos. No normal, permite cadastrar um coletor novo. No modo de
+ * atribuição — ativado quando a cooperativa escolhe uma coleta da fila — as
+ * linhas viram botões: clicar num coletor ativo o designa para aquela coleta.
+ *
+ * @param {Function} onSelect       Recebe o coletor escolhido na atribuição.
+ * @param {boolean}  estaAtribuindo Indica que a tela está em modo de atribuição.
+ * @param {Function} onCancelar     Sai do modo de atribuição.
+ */
+export const ListaColetores = forwardRef(
+  ({ onSelect, estaAtribuindo, onCancelar }, ref) => {
+    const [coletores, setColetores] = useState([]);
+    const [mostrarFormulario, setMostrarFormulario] = useState(false);
+    const [formData, setFormData] = useState({ cpf: "", placaVeiculo: "" });
 
-  const validarCPF = (cpf) => {
-    const limpo = cpf.replace(/\D/g, "");
-    return limpo.length === 11;
-  };
+    /* Quem o CPF digitado encontrou. Fica null até a cooperativa buscar, e é
+       o que ela confere antes de confirmar. */
+    const [candidato, setCandidato] = useState(null);
+    const [buscando, setBuscando] = useState(false);
 
-  const carregarColetores = async () => {
-    if (!usuarioLogado || usuarioLogado.tipoUsuario !== "COOPERATIVA") return;
+    const usuarioLogado = lerUsuarioLogado();
+    const idDaCooperativa = usuarioLogado?.id;
 
-    try {
-      const res = await fetch(
-        `http://localhost:8080/api/cooperativas/${usuarioLogado.id}/meus-coletores`
-      );
+    /**
+     * Busca os coletores desta cooperativa.
+     * A lista reflete exatamente o que o banco tem: se vier vazia, a tela diz
+     * que não há coletor cadastrado.
+     */
+    const carregarColetores = useCallback(async () => {
+      try {
+        const dados = await requisitar(rotas.coletoresDaCooperativa());
 
-      if (res.ok) {
-        const dados = await res.json();
-
-        if (dados && dados.length > 0) {
-          const mapeados = dados.map((col) => ({
-            id: col.id,
-            nome: col.nome,
-            cpf: col.documento || "",
-            email: col.email || "",
-            status: "Ativo",
-            placaVeiculo: col.placaVeiculo || "ABC-1234",
-            cnh: col.cnh || "123456",
-          }));
-
-          setColetores(mapeados);
+        if (Array.isArray(dados)) {
+          setColetores(
+            dados.map((coletor) => ({
+              id: coletor.id,
+              nome: coletor.nome,
+              cpf: coletor.documento || "",
+              email: coletor.email || "",
+              status: "Ativo",
+              placaVeiculo: coletor.placaVeiculo || "",
+            }))
+          );
         }
+      } catch (erro) {
+        console.error("Erro ao carregar os coletores:", erro);
       }
-    } catch (err) {
-      console.error("Erro ao carregar coletores:", err);
-    }
-  };
+    }, []);
 
-  useEffect(() => {
-    carregarColetores();
-  }, [usuarioLogado?.id]);
+    useEffect(() => {
+      if (!idDaCooperativa || usuarioLogado?.tipoUsuario !== "COOPERATIVA") return;
 
-  const handleSalvar = async (e) => {
-    e.preventDefault();
+      carregarColetores();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [idDaCooperativa]);
 
-    if (!validarCPF(formData.cpf)) {
-      alert("Por favor, insira um CPF válido com 11 dígitos.");
-      return;
-    }
+    /** Tira o coletor da equipe, depois de confirmar. */
+    const handleRemover = async (coletor) => {
+      const resposta = await Swal.fire({
+        icon: "warning",
+        title: `Remover ${coletor.nome} da equipe?`,
+        text:
+          "A conta da pessoa e o histórico de coletas dela continuam existindo. " +
+          "Ela só deixa de fazer parte da sua cooperativa.",
+        showCancelButton: true,
+        confirmButtonText: "Sim, remover",
+        cancelButtonText: "Cancelar",
+        confirmButtonColor: "#dc2626",
+        cancelButtonColor: "#6b7280",
+        reverseButtons: true,
+      });
 
-    if (usuarioLogado && usuarioLogado.id) {
-      // Remove formatação do CPF (pontos e hífens)
-      const cpfLimpo = formData.cpf.replace(/\D/g, "");
-
-      const novoColetor = {
-        nome: formData.nome,
-        documento: cpfLimpo,
-        email: formData.email,
-        senha: "senhaColetor123",
-        telefone: "82999999999",
-        tipoUsuario: "COLETOR",
-        cnh: "123456789",
-        placaVeiculo: "ABC-1234",
-      };
+      if (!resposta.isConfirmed) return;
 
       try {
-        const res = await fetch(
-          `http://localhost:8080/api/cooperativas/${usuarioLogado.id}/cadastrar-coletor`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(novoColetor),
-          }
-        );
+        await requisitar(rotas.removerColetor(coletor.id), { metodo: "DELETE" });
+        await carregarColetores();
 
-        if (res.ok) {
-          await carregarColetores();
-          setMostrarForm(false);
-          setFormData({ nome: "", cpf: "", email: "" });
-        } else {
-          const erroMsg = await res.text();
-          alert(erroMsg || "Erro ao cadastrar coletor no backend.");
-        }
-      } catch (err) {
-        console.error("Erro ao salvar coletor:", err);
-        alert("Erro ao conectar com o servidor. Verifique se o backend está rodando.");
+        Swal.fire({
+          icon: "success",
+          title: "Coletor removido",
+          text: `${coletor.nome} não faz mais parte da sua equipe.`,
+          timer: 2000,
+          timerProgressBar: true,
+          showConfirmButton: false,
+        });
+      } catch (falha) {
+        // A mensagem vem do back-end, por exemplo quando há coleta em andamento
+        Swal.fire({
+          icon: "error",
+          title: "Não foi possível remover",
+          text: falha.message || "Tente novamente em instantes.",
+          confirmButtonText: "Entendi",
+        });
       }
-    } else {
-      const novo = {
-        id: Date.now(),
-        nome: formData.nome,
-        cpf: formData.cpf,
-        email: formData.email,
-        status: "Ativo",
-        placaVeiculo: "ABC-1234",
-        cnh: "123456",
-      };
+    };
 
-      setColetores((prev) => [...prev, novo]);
-      setMostrarForm(false);
-      setFormData({ nome: "", cpf: "", email: "" });
-    }
-  };
+    /** Passo 1: procura a pessoa pelo CPF para a cooperativa conferir. */
+    const handleBuscar = async () => {
+      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
+        Swal.fire({ icon: "warning", title: "Digite um CPF completo, com 11 dígitos.", confirmButtonText: "Entendi" });
+        return;
+      }
 
-  const selecionarColetor = (coletorSelecionado) => {
-    if (!estaAtribuindo) return;
+      setBuscando(true);
+      setCandidato(null);
 
-    if (coletorSelecionado.status !== "Ativo") {
-      alert(
-        "Este coletor não está disponível. Status: " +
-          coletorSelecionado.status
+      try {
+        const achado = await requisitar(rotas.buscarCandidato(formData.cpf));
+        setCandidato(achado);
+      } catch (falha) {
+        // A mensagem vem do back-end: "Esse CPF não tem cadastro...", por exemplo
+        Swal.fire({ icon: "error", title: falha.message || "Não foi possível buscar esse CPF.", confirmButtonText: "Entendi" });
+      } finally {
+        setBuscando(false);
+      }
+    };
+
+    /** Cadastra um coletor novo vinculado a esta cooperativa. */
+    const handleSalvar = async (evento) => {
+      evento.preventDefault();
+
+      if (formData.cpf.replace(/\D/g, "").length !== DIGITOS_DO_CPF) {
+        Swal.fire({ icon: "warning", title: "Por favor, insira um CPF válido com 11 dígitos.", confirmButtonText: "Entendi" });
+        return;
+      }
+
+      if (!formData.placaVeiculo.trim()) {
+        Swal.fire({ icon: "warning", title: "Informe a placa do veículo que este coletor vai usar.", confirmButtonText: "Entendi" });
+        return;
+      }
+
+      try {
+        /* A pessoa já existe no sistema: a cooperativa só a vincula à equipe.
+           Antes esta tela criava um usuário do zero, com a mesma senha para
+           todos escrita no código. Agora cada um escolhe a própria senha ao se
+           cadastrar, e a cooperativa nunca vê senha de ninguém. */
+        await requisitar(rotas.cadastrarColetor(), {
+          metodo: "POST",
+          corpo: {
+            documento: formData.cpf,
+            placaVeiculo: formData.placaVeiculo.trim().toUpperCase(),
+          },
+        });
+
+        await carregarColetores();
+
+        setMostrarFormulario(false);
+        setCandidato(null);
+        setFormData({ cpf: "", placaVeiculo: "" });
+      } catch (falha) {
+        console.error("Erro ao salvar o coletor:", falha);
+        Swal.fire({ icon: "error", title: falha.message || "Erro ao cadastrar coletor.", confirmButtonText: "Entendi" });
+      }
+    };
+
+    /** Designa um coletor para a coleta em atribuição. */
+    const selecionarColetor = (coletor) => {
+      if (!estaAtribuindo) return;
+
+      if (coletor.status !== "Ativo") {
+        Swal.fire({ icon: "warning", title: "Coletor indisponível", text: `Status atual: ${coletor.status}`, confirmButtonText: "Entendi" });
+        return;
+      }
+
+      // Marca como "Em Rota" na hora, para a lista refletir a ação de imediato.
+      setColetores((anteriores) =>
+        anteriores.map((c) =>
+          c.id === coletor.id ? { ...c, status: "Em Rota" } : c
+        )
       );
-      return;
-    }
 
-    setColetores((prev) =>
-      prev.map((c) =>
-        c.id === coletorSelecionado.id
-          ? { ...c, status: "Em Rota" }
-          : c
-      )
-    );
+      onSelect(coletor);
+    };
 
-    onSelect(coletorSelecionado);
-  };
+    return (
+      <section className={CARTAO_PAINEL} ref={ref}>
+        <div className={CABECALHO_CARTAO}>
+          <i className="fas fa-users text-base text-eco-600"></i>
 
-  return (
-    <section className="painel-card" ref={ref}>
-      <div className="card-header-tag">
-        <i className="fas fa-users"></i>
+          <h3 className={TITULO_CARTAO}>
+            {estaAtribuindo
+              ? "Selecione um coletor ativo"
+              : "Lista de coletores da cooperativa"}
+          </h3>
 
-        <h3>
-          {estaAtribuindo
-            ? "SELECIONE UM COLETOR ATIVO"
-            : "LISTA DE COLETORES DA COOPERATIVA"}
-        </h3>
-
-        {!estaAtribuindo && (
-          <button
-            className="btn-novo"
-            onClick={() => setMostrarForm(!mostrarForm)}
-          >
-            <i className="fas fa-plus"></i>{" "}
-            {mostrarForm ? "Fechar" : "Novo Coletor"}
-          </button>
-        )}
-
-        {estaAtribuindo && onCancelar && (
-          <button
-            className="btn-cancelar"
-            onClick={onCancelar}
-          >
-            <i className="fas fa-times"></i> Cancelar
-          </button>
-        )}
-      </div>
-
-      {mostrarForm && !estaAtribuindo && (
-        <div
-          className="form-cadastro-container"
-          style={{
-            background: "#f9fafb",
-            padding: "20px",
-            borderRadius: "12px",
-            border: "1px solid #e5e7eb",
-            marginBottom: "20px",
-          }}
-        >
-          <form onSubmit={handleSalvar}>
-            <div
-              style={{
-                display: "flex",
-                gap: "15px",
-                flexWrap: "wrap",
-              }}
+          {!estaAtribuindo && (
+            <button
+              type="button"
+              onClick={() => setMostrarFormulario(!mostrarFormulario)}
+              className={BOTAO_NOVO}
             >
-              <div className="campo-form-end">
-                <label>Nome Completo</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.nome}
-                  onChange={(e) =>
-                    setFormData({ ...formData, nome: e.target.value })
-                  }
-                />
-              </div>
+              <i className="fas fa-plus"></i>{" "}
+              {mostrarFormulario ? "Fechar" : "Novo Coletor"}
+            </button>
+          )}
 
-              <div className="campo-form-end">
-                <label>CPF</label>
-                <input
-                  type="text"
+          {estaAtribuindo && onCancelar && (
+            <button type="button" onClick={onCancelar} className={BOTAO_CANCELAR}>
+              <i className="fas fa-times"></i> Cancelar
+            </button>
+          )}
+        </div>
+
+        {/* ---------- Cadastro de coletor ---------- */}
+        {mostrarFormulario && !estaAtribuindo && (
+          <div className="mb-5 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5">
+            <p className="m-0 mb-4 text-sm text-[#555]">
+              O coletor precisa ter conta no EcoTech. Peça para ele se cadastrar
+              como usuário e informe aqui o CPF que ele usou.
+            </p>
+
+            <form onSubmit={handleSalvar}>
+              <div className="flex flex-wrap items-end gap-4">
+                <Campo
+                  label="CPF do coletor"
+                  name="cpf"
                   required
                   maxLength="14"
+                  inputMode="numeric"
                   placeholder="000.000.000-00"
                   value={formData.cpf}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      cpf: formatarCPF(e.target.value),
-                    })
-                  }
+                  onChange={(e) => {
+                    setCandidato(null);
+                    setFormData({ ...formData, cpf: formatarCPF(e.target.value) });
+                  }}
                 />
+
+                <button
+                  type="button"
+                  onClick={handleBuscar}
+                  disabled={buscando}
+                  className={`${BOTAO_NOVO} mb-0.5`}
+                >
+                  {buscando ? "Buscando..." : "Buscar"}
+                </button>
               </div>
 
-              <div className="campo-form-end">
-                <label>E-mail</label>
-                <input
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                />
-              </div>
-            </div>
+              {/* Só aparece depois de achar: é aqui que a cooperativa confere
+                  se pegou a pessoa certa antes de confirmar. */}
+              {candidato && (
+                <div className="mt-4 rounded-lg border border-eco-600 bg-white p-4">
+                  <p className="m-0 text-sm text-[#555]">Encontrado:</p>
+                  <p className="m-0 text-base font-bold text-[#222]">{candidato.nome}</p>
+                  <p className="m-0 mb-4 text-sm text-[#666]">{candidato.email}</p>
 
-            <button
-              type="submit"
-              className="btn-novo"
-              style={{
-                width: "100%",
-                justifyContent: "center",
-                marginTop: "15px",
-              }}
-            >
-              SALVAR COLETOR
-            </button>
-          </form>
-        </div>
-      )}
+                  <Campo
+                    label="Placa do veículo"
+                    name="placaVeiculo"
+                    required
+                    maxLength="8"
+                    placeholder="ABC-1234"
+                    value={formData.placaVeiculo}
+                    onChange={(e) =>
+                      setFormData({ ...formData, placaVeiculo: e.target.value })
+                    }
+                  />
 
-      <div className="table-wrapper">
-        <table className="painel-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>CPF</th>
-              <th>Email</th>
-              <th>Status</th>
-            </tr>
-          </thead>
+                  <p className="m-0 mt-2 text-xs text-[#888]">
+                    O morador vê esta placa na tela de rastreio para conferir o
+                    veículo que chegou.
+                  </p>
 
-          <tbody>
-            {coletores.map((coletor) => (
-              <tr
-                key={coletor.id}
-                onClick={() => selecionarColetor(coletor)}
-                style={{
-                  cursor:
-                    estaAtribuindo && coletor.status === "Ativo"
-                      ? "pointer"
-                      : "default",
-                }}
-              >
-                <td>{coletor.nome}</td>
-                <td>{formatarCPF(coletor.cpf)}</td>
-                <td>{coletor.email}</td>
-                <td>
-                  <span
-                    className={`nivel-tag ${
-                      coletor.status === "Ativo"
-                        ? "nivel-baixo"
-                        : coletor.status === "Em Rota"
-                        ? "nivel-medio"
-                        : "nivel-cheio"
-                    }`}
-                  >
-                    {coletor.status}
-                  </span>
-                </td>
+                  <button type="submit" className={`${BOTAO_NOVO} mt-4 w-full`}>
+                    Confirmar e adicionar à equipe
+                  </button>
+                </div>
+              )}
+            </form>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className={TABELA}>
+            <thead>
+              <tr>
+                {["Nome", "CPF", "Email", "Status", ""].map((coluna) => (
+                  <th key={coluna || "acoes"} className={CELULA_CABECALHO}>
+                    {coluna}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-});
+            </thead>
 
-export const ListaConteineres = () => (
-  <section className="painel-card">
-    <div className="card-header-tag">
-      <i className="fas fa-box"></i>
-      <h3>LISTA DE CONTÊINERES CADASTRADOS</h3>
+            <tbody>
+              {/* Sem coletor cadastrado, a tabela ficaria so com o cabecalho. */}
+              {coletores.length === 0 && (
+                <tr>
+                  <td className={CELULA} colSpan={4}>
+                    Nenhum coletor cadastrado. Use 'Novo Coletor' para cadastrar o primeiro.
+                  </td>
+                </tr>
+              )}
 
-      <button className="btn-novo">
-        <i className="fas fa-plus"></i> Novo Contêiner
-      </button>
-    </div>
+              {coletores.map((coletor) => {
+                const podeSerEscolhido = estaAtribuindo && coletor.status === "Ativo";
 
-    <div className="table-wrapper">
-      <table className="painel-table">
-        <thead>
-          <tr>
-            <th>Localização</th>
-            <th>Capacidade</th>
-            <th>Nível</th>
-          </tr>
-        </thead>
+                return (
+                  <tr
+                    key={coletor.id}
+                    onClick={() => selecionarColetor(coletor)}
+                    className={`hover:bg-[#f9fafb] ${podeSerEscolhido ? "cursor-pointer" : "cursor-default"}`}
+                  >
+                    {/* data-rotulo: o nome da coluna no cartão do celular */}
+                    <td className={CELULA} data-rotulo="Nome">{coletor.nome}</td>
+                    <td className={CELULA} data-rotulo="CPF">{formatarCPF(coletor.cpf)}</td>
+                    <td className={`${CELULA} break-all`} data-rotulo="Email">{coletor.email}</td>
+                    <td className={CELULA} data-rotulo="Status">
+                      <span
+                        className={`${ETIQUETA} ${COR_DO_STATUS[coletor.status] ?? CORES_DA_ETIQUETA.vermelho}`}
+                      >
+                        {coletor.status}
+                      </span>
+                    </td>
 
-        <tbody>
-          <tr>
-            <td>Rua das Flores, 120 — Maceió</td>
-            <td>500 kg</td>
-            <td>
-              <span className="nivel-tag nivel-medio">Médio</span>
-            </td>
-          </tr>
-
-          <tr>
-            <td>Av. Fernandes Lima, 340 — Maceió</td>
-            <td>1000 kg</td>
-            <td>
-              <span className="nivel-tag nivel-cheio">Cheio</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+                    <td className={CELULA}>
+                      {/* stopPropagation porque a linha inteira é clicável no
+                          modo de atribuição — sem isso, remover selecionaria. */}
+                      <button
+                        type="button"
+                        title="Remover da equipe"
+                        onClick={(evento) => {
+                          evento.stopPropagation();
+                          handleRemover(coletor);
+                        }}
+                        className={BOTAO_EXCLUIR}
+                      >
+                        <i className="fas fa-trash" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  }
 );
+
+ListaColetores.displayName = "ListaColetores";

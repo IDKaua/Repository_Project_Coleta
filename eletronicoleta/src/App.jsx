@@ -13,10 +13,11 @@ import ContaCooperativa from "./views/Conta-Cooperativa/ContaCooperativa";
 import MapaCooperativa from "./views/Mapa-cooperativa/MapaCooperativa";
 import MinhaConta from "./views/MinhaConta/MinhaConta";
 import Coletor from "./views/Coletor/Coletor";
+import ContaColetor from "./views/Conta-Coletor/ContaColetor";
+import Loja from "./views/Loja/Loja";
 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import "./App.css";
 
 function App() {
   return (
@@ -28,7 +29,12 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Cadastro />} />
+<<<<<<< HEAD
         <Route path="/forgot" element={<EsqueciSenha />} />
+=======
+        {/* Aberta a todos; trocar exige ser morador, e a própria tela trata */}
+        <Route path="/loja" element={<Loja />} />
+>>>>>>> c7cc46c31e05d9fe8a7d6bf7c601e643298f541e
 
         {/* Rotas protegidas - Usuário/Morador */}
         <Route
@@ -92,9 +98,18 @@ function App() {
             <ProtectedRoute element={<Coletor />} requiredUserType="COLETOR" />
           }
         />
+<<<<<<< HEAD
 
         {/* Fallback para evitar telas vazias */}
         <Route path="*" element={<Navigate to="/home" replace />} />
+=======
+        <Route
+          path="/conta-coletor"
+          element={
+            <ProtectedRoute element={<ContaColetor />} requiredUserType="COLETOR" />
+          }
+        />
+>>>>>>> c7cc46c31e05d9fe8a7d6bf7c601e643298f541e
       </Routes>
       <ToastContainer
         position="bottom-right"

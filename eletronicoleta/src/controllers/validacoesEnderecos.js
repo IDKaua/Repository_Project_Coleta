@@ -1,3 +1,5 @@
+import { ehUfValida } from "../constants/estados";
+
 export const validarCampo = (campo, valor) => {
   switch (campo) {
     case "tipo":     return !valor.trim() ? "Tipo obrigatório." : valor.length > 40 ? "Máx. 40 caracteres." : "";
@@ -6,7 +8,9 @@ export const validarCampo = (campo, valor) => {
     case "numero":   return !valor.trim() ? "Número obrigatório." : valor.length > 10 ? "Máx. 10 caracteres." : "";
     case "bairro":   return !valor.trim() ? "Bairro obrigatório." : valor.length > 60 ? "Máx. 60 caracteres." : "";
     case "cidade":   return !valor.trim() ? "Cidade obrigatória." : valor.length > 60 ? "Máx. 60 caracteres." : (/[0-9]/.test(valor) ? "Cidade não pode ter números." : "");
-    case "uf":       return !valor.trim() ? "UF obrigatória." : "";
+    // Confere contra a lista real de UFs: antes bastava não estar vazio, e o
+    // campo aceitava qualquer par de letras vindo de digitação ou de um colar.
+    case "uf":       return !valor.trim() ? "UF obrigatória." : (!ehUfValida(valor) ? "UF inválida." : "");
     case "telefone": return valor && valor.replace(/\D/g, "").length < 10 ? "Telefone inválido." : "";
     default: return "";
   }

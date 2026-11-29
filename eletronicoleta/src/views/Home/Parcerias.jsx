@@ -1,77 +1,119 @@
-import React, { useEffect, useRef, useState } from 'react';
-import './Parcerias.css';
+import React, { useEffect, useRef, useState } from "react";
+import { PARCEIROS } from "../../constants/parceiros";
 
-const grupo1 = [
-  { nome: 'SESI SENAI', bg: '#d0e8f5', texto: '#1a5a8a', label: 'SESI|SENAI' },
-  { nome: 'Gerdau',     bg: '#f5c200', texto: '#003087', label: 'GO GERDAU' },
-  { nome: 'Grau',       bg: '#5aaa3a', texto: '#ffffff', label: 'grau técnico' },
-  { nome: 'Walmart',    bg: '#ffffff', texto: '#0071ce', label: 'Walmart ✦' },
-];
+/** Empresas parceiras, divididas em dois grupos que se alternam na tela. */
+const GRUPOS_DE_PARCEIROS = [PARCEIROS.slice(0, 4), PARCEIROS.slice(4)];
 
-const grupo2 = [
-  { nome: 'Shopee',  bg: '#ffffff', texto: '#ee4d2d', label: '🛍 Shopee' },
-  { nome: 'C&A',     bg: '#ffffff', texto: '#003087', label: 'C&A' },
-  { nome: 'Natura',  bg: '#ffffff', texto: '#2e7d32', label: '🌿 natura' },
-  { nome: 'Nestlé',  bg: '#ffffff', texto: '#c8102e', label: '🌺 Nestlé' },
-];
+/** Tempo que cada grupo fica visível antes da troca. */
+const INTERVALO_DA_TROCA_MS = 3000;
 
+/** Duração do desaparecimento, antes do próximo grupo entrar. */
+const DURACAO_DO_FADE_MS = 600;
+
+/**
+ * Seção "Empresas parceiras" da página inicial.
+ *
+ * Mostra quatro logos por vez, alternando entre dois grupos a cada 3 segundos.
+ * A seção inteira entra animada na primeira vez que aparece na tela.
+ */
 const Parcerias = () => {
-  const [grupoAtivo, setGrupoAtivo] = useState(0); // 0 = grupo1, 1 = grupo2
-  const [animando, setAnimando] = useState(false);
+  const [indiceDoGrupo, setIndiceDoGrupo] = useState(0);
+  const [saindo, setSaindo] = useState(false);
   const [visivel, setVisivel] = useState(false);
-  const sectionRef = useRef(null);
+  const refSecao = useRef(null);
 
-  // Intersection Observer para animação de entrada
+  /** Anima a entrada da seção na primeira vez que ela aparece na tela. */
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisivel(true); observer.disconnect(); } },
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.isIntersecting) {
+          setVisivel(true);
+          observador.disconnect();
+        }
+      },
       { threshold: 0.2 }
     );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
+
+    if (refSecao.current) observador.observe(refSecao.current);
+    return () => observador.disconnect();
   }, []);
 
-  // Loop de alternância entre grupos
+  /**
+   * Alterna entre os dois grupos de logos.
+   * A troca é feita em duas etapas: primeiro as logos atuais desaparecem,
+   * só então o grupo muda — evitando que as marcas "pisquem" trocadas.
+   */
   useEffect(() => {
     const intervalo = setInterval(() => {
-      setAnimando(true);
+      setSaindo(true);
+
       setTimeout(() => {
-        setGrupoAtivo(prev => (prev === 0 ? 1 : 0));
-        setAnimando(false);
-      }, 600); // tempo do fade-out antes de trocar
-    }, 3000); // troca a cada 3s
+        setIndiceDoGrupo((anterior) => (anterior === 0 ? 1 : 0));
+        setSaindo(false);
+      }, DURACAO_DO_FADE_MS);
+    }, INTERVALO_DA_TROCA_MS);
 
     return () => clearInterval(intervalo);
   }, []);
 
-  const grupos = [grupo1, grupo2];
-  const atual = grupos[grupoAtivo];
+  const parceirosAtuais = GRUPOS_DE_PARCEIROS[indiceDoGrupo];
 
   return (
-    <section id="parceiros" ref={sectionRef} className={`parcerias-section ${visivel ? 'parcerias-visivel' : ''}`}>
-      <h2 className="parcerias-titulo">Empresas parceiras da <span>EcoTech</span></h2>
-      <p className="parcerias-desc">
-        Com a <strong>EcoTech</strong>, os utilizadores podem acumular pontos com ações sustentáveis
-        e trocá-los por descontos exclusivos. Converta os seus pontos em vantagens e aproveite
-        benefícios especiais.
+    <section
+      id="parceiros"
+      ref={refSecao}
+      className={`relative z-10 py-[60px] text-center
+                  transition-[opacity,transform] duration-[800ms] ease-[cubic-bezier(0.22,1,0.36,1)]
+                  ${visivel ? "translate-y-0 opacity-100" : "translate-y-[60px] opacity-0"}`}
+    >
+      <h2 className="mb-[14px] text-[clamp(1.6rem,3.5vw,2.4rem)] font-black tracking-[-0.5px] text-carvao-700">
+        Empresas parceiras da <span className="text-eco-500">EcoTech</span>
+      </h2>
+
+      <p className="mx-auto mb-10 max-w-[600px] text-[clamp(0.95rem,1.5vw,1.1rem)] leading-[1.6] text-carvao-600">
+        Com a <strong>EcoTech</strong>, os utilizadores podem acumular pontos com
+        ações sustentáveis e trocá-los por descontos exclusivos. Converta os seus
+        pontos em vantagens e aproveite benefícios especiais.
       </p>
 
-      <div className={`parcerias-logos ${animando ? 'logos-saindo' : 'logos-entrando'}`}>
-        {atual.map((empresa) => (
+      {/* Grade de logos: 2 colunas no celular, 4 a partir do tablet */}
+      <div
+        className={`mx-auto grid max-w-[400px] grid-cols-2 gap-5 transition-[opacity,transform]
+                    duration-500 md:max-w-[860px] md:grid-cols-4
+                    ${
+                      saindo
+                        ? "translate-y-5 scale-[0.96] opacity-0"
+                        : "translate-y-0 scale-100 opacity-100"
+                    }`}
+      >
+        {parceirosAtuais.map((empresa) => (
           <div
             key={empresa.nome}
-            className="parceria-logo"
-            style={{ background: empresa.bg, color: empresa.texto }}
+            style={{ background: empresa.fundo, color: empresa.texto }}
+            className="flex min-h-[90px] items-center justify-center rounded-2xl px-4 py-7
+                       text-[clamp(0.85rem,1.5vw,1.05rem)] font-extrabold tracking-[0.3px]
+                       shadow-[0_6px_20px_rgba(0,0,0,0.07)]
+                       transition-[transform,box-shadow] duration-300
+                       hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(0,0,0,0.12)]"
           >
-            <span>{empresa.label}</span>
+            <span>{empresa.rotulo}</span>
           </div>
         ))}
       </div>
 
-      {/* Indicadores de grupo */}
-      <div className="parcerias-dots">
-        <span className={`dot ${grupoAtivo === 0 ? 'dot-ativo' : ''}`} />
-        <span className={`dot ${grupoAtivo === 1 ? 'dot-ativo' : ''}`} />
+      {/* Bolinhas indicando qual dos dois grupos está à mostra */}
+      <div className="mt-6 flex justify-center gap-2">
+        {GRUPOS_DE_PARCEIROS.map((_, indice) => (
+          <span
+            key={indice}
+            className={`inline-block h-2 w-2 rounded-full transition-[background-color,transform] duration-[400ms]
+                        ${
+                          indiceDoGrupo === indice
+                            ? "scale-[1.3] bg-eco-500"
+                            : "bg-[#c5ccc5]"
+                        }`}
+          />
+        ))}
       </div>
     </section>
   );

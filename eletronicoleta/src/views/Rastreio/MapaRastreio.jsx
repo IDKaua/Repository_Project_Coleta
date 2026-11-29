@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "./MapaRastreio.css";
 
 import SockJS from "sockjs-client";
 import { Stomp } from "@stomp/stompjs";
+import { requisitar, rotas, WS_URL } from "../../services/api";
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -14,13 +14,25 @@ L.Icon.Default.mergeOptions({
   shadowUrl:     "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
-const API_BASE         = "http://localhost:8080";
+// Endereco do back-end e do WebSocket vem do modulo central de API.
 const ECO_LOC          = [-9.654, -35.7315];
 const ARRIVAL_M        = 60;
 
+/* Sem receber posição por mais tempo que isto, a transmissão é dada como
+   interrompida — o coletor pode ter perdido sinal ou fechado a tela. */
+const SEM_SINAL_APOS_S = 30;
+
+/* Marcadores do mapa.
+   O Leaflet gera estes elementos a partir de HTML em texto, fora do React, por
+   isso as classes vêm como string. O Tailwind encontra utilitários dentro de
+   strings em arquivos .jsx, então elas são geradas normalmente. */
+const CLASSES_DO_MARCADOR =
+  "flex h-11 w-11 items-center justify-center rounded-full border-[3px] " +
+  "border-white font-extrabold font-['Segoe_UI',sans-serif]";
+
 const truckIcon = L.divIcon({
   className: "",
-  html: `<div class="mapa-icon mapa-icon--truck">🚛</div>`,
+  html: `<div class="${CLASSES_DO_MARCADOR} bg-info text-xl shadow-[0_3px_14px_rgba(74,144,226,0.55)]">🚛</div>`,
   iconSize:   [44, 44],
   iconAnchor: [22, 22],
   popupAnchor:[0, -26],
@@ -28,7 +40,7 @@ const truckIcon = L.divIcon({
 
 const coletaIcon = L.divIcon({
   className: "",
-  html: `<div class="mapa-icon mapa-icon--coleta" style="background:#27ae60; color:white; border-radius:50%; width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:20px; box-shadow:0 4px 10px rgba(0,0,0,0.3); border:2px solid white;">📦</div>`,
+  html: `<div class="${CLASSES_DO_MARCADOR} border-2 bg-[#27ae60] text-xl text-white shadow-[0_4px_10px_rgba(0,0,0,0.3)]">📦</div>`,
   iconSize:   [44, 44],
   iconAnchor: [22, 44],
   popupAnchor:[0, -46],
@@ -72,22 +84,48 @@ function AjustarCamera({ destino, truckPos }) {
   return null;
 }
 
-const MapaRastreio = ({ coletaId, status, coletaCoords, onDurationFetched, onProgress, onChegou }) => {
-  const [truckPos,     setTruckPos]    = useState(ECO_LOC); 
+const MapaRastreio = ({ coletaId, status, coletaCoords, onProgress, onChegou }) => {
+  /* Sem posição até o coletor transmitir a primeira. Antes nascia num ponto
+     fixo no código (ECO_LOC), e o morador via um caminhão parado num lugar
+     que não tinha relação com ninguém — parecia falha, era invenção. */
+  const [truckPos, setTruckPos] = useState(null);
   const [routeCoords, setRouteCoords] = useState([]);
   const [backendVivo, setBackendVivo] = useState(false);
 
+  /* Estado da transmissão, além de "conectado ou não":
+       recebeuAlguma -> o coletor já enviou ao menos uma posição
+       semSinal      -> já enviou, mas parou de enviar
+     Sem essa distinção o selo dizia "Ao vivo" por simplesmente existir uma
+     conexão aberta, mesmo com o coletor sem nunca ter iniciado a rota. */
+  const [recebeuAlguma, setRecebeuAlguma] = useState(false);
+  const [semSinal, setSemSinal] = useState(false);
+
+  /* O instante da última posição vive numa ref, e não em estado, porque quem
+     o consulta é o temporizador abaixo — que precisa do valor mais recente
+     sem se reinscrever a cada mensagem recebida. */
+  const recebidoEmRef = useRef(null);
+
+  /* Verifica o silêncio periodicamente. É indispensável: quando o sinal cai,
+     o que acontece é justamente a ausência de eventos, então nada avisaria a
+     tela se ela só reagisse a mensagens. */
+  useEffect(() => {
+    const intervalo = setInterval(() => {
+      const ultima = recebidoEmRef.current;
+      setSemSinal(ultima !== null && Date.now() - ultima > SEM_SINAL_APOS_S * 1000);
+    }, 5000);
+
+    return () => clearInterval(intervalo);
+  }, []);
+
   const destinoOficialRef = useRef(null);
   const ultimaPosicaoRotaRef = useRef(null);
-  const onDurationRef  = useRef(onDurationFetched);
   const onProgressRef  = useRef(onProgress);
   const onChegouRef    = useRef(onChegou);
-  const truckPosRef    = useRef(ECO_LOC);
+  const truckPosRef    = useRef(null);
   const chegouRef      = useRef(false);
   const stompClientRef = useRef(null);
 
   useEffect(() => { destinoOficialRef.current = coletaCoords; }, [coletaCoords]);
-  useEffect(() => { onDurationRef.current  = onDurationFetched; }, [onDurationFetched]);
   useEffect(() => { onProgressRef.current  = onProgress; },        [onProgress]);
   useEffect(() => { onChegouRef.current    = onChegou; },          [onChegou]);
 
@@ -123,28 +161,60 @@ const MapaRastreio = ({ coletaId, status, coletaCoords, onDurationFetched, onPro
           setRouteCoords(resultado.coords); 
           onProgressRef.current?.(resultado.duracao, resultado.distancia);
         }
-      } catch (e) { 
-        console.warn("Rota indisponível.");
+      } catch (erro) {
+        console.warn("Rota indisponível:", erro);
       }
     }
   }, []);
 
+  /* REMOVIDO DE PROPÓSITO: aqui havia um efeito que traçava a rota e calculava
+     o tempo estimado a partir do ECO_LOC — um ponto fixo no código, não a
+     posição do coletor. O morador via linha azul e "6 min" antes de o coletor
+     sequer iniciar a rota; parecia funcionar e era ficção.
+
+     Agora rota e tempo só existem depois da primeira posição real, calculados
+     dentro de `atualizarTruck`. */
+
+  /* Ao abrir a tela, pega onde o caminhão parou da última vez.
+   *
+   * Antes o mapa ficava vazio até o GPS do coletor mandar a próxima posição,
+   * e como o envio depende do aparelho dele se mexer, isso podia demorar. Quem
+   * recarregava a página achava que o rastreio tinha quebrado. */
   useEffect(() => {
-    if (isPendente || !coletaCoords) return;
-    buscarRota(ECO_LOC, coletaCoords).then(resultado => {
-      if(resultado) {
-        setRouteCoords(resultado.coords);
-        onDurationRef.current?.(resultado.duracao, resultado.distancia);
+    if (isPendente || !coletaId) return;
+
+    let cancelado = false;
+
+    const buscarUltimaPosicao = async () => {
+      try {
+        const posicao = await requisitar(rotas.posicaoDaColeta(coletaId));
+
+        // 204 (ainda sem posição) chega aqui como null: o coletor não saiu
+        if (cancelado || !posicao?.lat) return;
+
+        setTruckPos([posicao.lat, posicao.lng]);
+      } catch (erro) {
+        console.error("Erro ao buscar a última posição:", erro);
       }
-    });
-  }, [isPendente, coletaCoords]);
+    };
+
+    buscarUltimaPosicao();
+    return () => { cancelado = true; };
+  }, [coletaId, isPendente]);
 
   useEffect(() => {
     if (isPendente || !coletaId) return;
 
-    const socket = new SockJS(`${API_BASE}/ws`);
+    const socket = new SockJS(WS_URL);
     const stompClient = Stomp.over(socket);
-    stompClient.debug = () => {}; 
+    stompClient.debug = () => {};
+
+    /* Reconecta sozinho se a ligação cair — Wi-Fi que oscila, celular que
+       troca de torre, servidor que reinicia. Sem isto o mapa congela de vez. */
+    stompClient.reconnect_delay = 5000;
+
+    /* A ligação caiu: o selo precisa parar de dizer "Ao vivo" na hora. */
+    stompClient.onWebSocketClose = () => setBackendVivo(false);
 
     stompClient.connect({}, () => {
       stompClientRef.current = stompClient;
@@ -152,9 +222,18 @@ const MapaRastreio = ({ coletaId, status, coletaCoords, onDurationFetched, onPro
 
       stompClient.subscribe(`/topic/rastreio/${coletaId}`, (msg) => {
         const data = JSON.parse(msg.body);
+
+        /* Registra a chegada mesmo que a posição seja descartada abaixo por
+           ser muito próxima da anterior: o que importa aqui é saber que o
+           coletor continua transmitindo. */
+        recebidoEmRef.current = Date.now();
+        setRecebeuAlguma(true);
+        setSemSinal(false);
+
         if (data?.lat && data?.lng) {
           const novaPosicao = [data.lat, data.lng];
-          if (haversine(truckPosRef.current, novaPosicao) > 2) {
+          // A primeira posição entra sempre; as seguintes, só se houve movimento.
+          if (!truckPosRef.current || haversine(truckPosRef.current, novaPosicao) > 2) {
             atualizarTruck(novaPosicao);
           }
         }
@@ -166,9 +245,27 @@ const MapaRastreio = ({ coletaId, status, coletaCoords, onDurationFetched, onPro
     };
   }, [coletaId, isPendente, atualizarTruck]);
 
+  /**
+   * Texto do selo sobre o mapa.
+   *
+   * Antes ele dizia "Ao vivo" só por existir uma conexão aberta — mesmo que o
+   * coletor nunca tivesse iniciado a rota, ou tivesse perdido o sinal minutos
+   * atrás. O morador ficava olhando um caminhão parado achando que era o
+   * trânsito. Agora cada situação tem seu próprio texto.
+   */
+  const situacaoDaTransmissao = isPendente
+    ? "Aguardando coletor..."
+    : !backendVivo
+    ? "Sem conexão"
+    : !recebeuAlguma
+    ? "Aguardando o coletor iniciar"
+    : semSinal
+    ? "Sinal perdido"
+    : "🔴 Ao vivo";
+
   return (
-    <div className="mapar-wrapper">
-      <MapContainer center={ECO_LOC} zoom={13} style={{ height: "100%", width: "100%", borderRadius: "16px" }} zoomControl scrollWheelZoom>
+    <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#f0f0f0]">
+      <MapContainer center={coletaCoords ?? ECO_LOC} zoom={13} style={{ height: "100%", width: "100%", borderRadius: "16px" }} zoomControl scrollWheelZoom>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <AjustarCamera destino={coletaCoords} truckPos={truckPos} />
         
@@ -182,16 +279,24 @@ const MapaRastreio = ({ coletaId, status, coletaCoords, onDurationFetched, onPro
           </Marker>
         )}
         
-        {!isPendente && (
+        {!isPendente && truckPos && (
           <Marker position={truckPos} icon={truckIcon}>
             <Popup>🚛 Caminhão EcoTech</Popup>
           </Marker>
         )}
       </MapContainer>
 
-      <div className={`mapar-badge`}>
-        <span className="mapar-badge-dot" />
-        {isPendente ? "Aguardando coletor..." : (backendVivo ? "🔴 Ao vivo" : "Aguardando partida...")}
+      {/* Selo de situação da transmissão, sobre o mapa.
+          O z-index alto vence os painéis do Leaflet (que ficam em 400), e o
+          pointer-events-none deixa o clique passar para o mapa embaixo. */}
+      <div
+        className="pointer-events-none absolute left-3 top-3 z-[1000] flex items-center gap-1.5
+                   rounded-[20px] border border-eco-300 bg-white/95 px-[13px] py-[5px]
+                   text-xs font-bold text-eco-700 shadow-[0_2px_10px_rgba(0,0,0,0.1)]
+                   transition-[background-color,color] duration-300"
+      >
+        <span className="h-2 w-2 shrink-0 animate-piscar rounded-full bg-current" />
+        {situacaoDaTransmissao}
       </div>
     </div>
   );
