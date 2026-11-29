@@ -1,19 +1,29 @@
 import React, { useState } from "react";
 import "./login.css";
-import { Link, useNavigate, useLocation } from "react-router-dom"; // Adicionamos o useNavigate e useLocation aqui
+import { Link, useNavigate, useLocation } from "react-router-dom";
 
 const Login = () => {
   const [identificador, setIdentificador] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
 
-  // Ferramenta do React para redirecionar de página
+  const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState(""); // "documento" | "senha" | "geral"
+  const [errorCode, setErrorCode] = useState("");
+  const [carregando, setCarregando] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Detecta se é login de coletor
   const isColetorLogin = location.state?.type === "coletor";
+
+  const limparErro = (campo) => {
+    if (!campo || errorField === campo || errorField === "geral") {
+      setError("");
+      setErrorField("");
+      setErrorCode("");
+    }
+  };
 
   const handleIdentificadorChange = (e) => {
     let value = e.target.value.replace(/\D/g, "");
@@ -29,29 +39,49 @@ const Login = () => {
       value = value.replace(/(\d{4})(\d)/, "$1-$2");
     }
     setIdentificador(value);
+    limparErro("documento");
   };
 
-  // >>> A MÁGICA DA INTEGRAÇÃO ACONTECE AQUI <<<
   const handleSubmit = async (e) => {
     e.preventDefault();
+    limparErro();
 
-    // Se é login de coletor, não requer senha
-    if (!isColetorLogin && password.length < 6) {
-      setError("A senha deve ter pelo menos 6 caracteres.");
+    const apenasDigitos = identificador.replace(/\D/g, "");
+
+    if (isColetorLogin && apenasDigitos.length !== 11) {
+      setError("Digite um CPF válido com 11 dígitos.");
+      setErrorField("documento");
+      setErrorCode("DOCUMENTO_INVALIDO");
       return;
     }
-    setError(""); // Limpa os erros antes de tentar
+
+    if (
+      !isColetorLogin &&
+      apenasDigitos.length !== 11 &&
+      apenasDigitos.length !== 14
+    ) {
+      setError("Digite um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+      setErrorField("documento");
+      setErrorCode("DOCUMENTO_INVALIDO");
+      return;
+    }
+
+    if (!isColetorLogin && password.length < 6) {
+      setError("A senha deve ter pelo menos 6 caracteres.");
+      setErrorField("senha");
+      setErrorCode("SENHA_CURTA");
+      return;
+    }
+
+    setCarregando(true);
 
     try {
-      // 1. O React bate na porta do Java
       const endpoint = isColetorLogin
         ? "http://localhost:8080/api/usuarios/login-coletor"
         : "http://localhost:8080/api/usuarios/login";
 
-      // Para coletor: remove formatação do documento
-      // Para outros: mantém o formato armazenado no banco
       const documentoParaEnviar = isColetorLogin
-        ? identificador.replace(/\D/g, "")
+        ? apenasDigitos
         : identificador;
 
       const bodyData = isColetorLogin
@@ -66,39 +96,55 @@ const Login = () => {
         body: JSON.stringify(bodyData),
       });
 
-      // 2. O React lê a resposta do Java
       if (resposta.ok) {
-        // Sucesso! Pega os dados do usuário que o Java devolveu
         const dadosDoUsuario = await resposta.json();
 
-        // Salva o usuário no navegador (para lembrarmos quem está logado nas outras telas)
         localStorage.setItem("usuarioLogado", JSON.stringify(dadosDoUsuario));
-
-        // Dispara o evento para notificar o Header e outros ouvintes
         window.dispatchEvent(new Event("usuarioAtualizado"));
 
         alert(`Bem-vindo, ${dadosDoUsuario.nome}!`);
 
-        // Redireciona o usuário para a tela principal baseado no tipo
         if (dadosDoUsuario.tipoUsuario === "COOPERATIVA") {
           navigate("/painel-cooperativa");
         } else if (dadosDoUsuario.tipoUsuario === "COLETOR") {
           navigate("/coletor");
         } else {
-          // MORADOR ou USU\u00c1RIO
           navigate("/minha-conta");
         }
       } else {
-        // Erro 401 ou 404 (Senha errada ou usuário não existe)
-        const mensagemErro = await resposta.text();
-        setError(mensagemErro || "CPF/CNPJ ou senha incorretos.");
+        const texto = await resposta.text();
+        let mensagemErro = "CPF/CNPJ ou senha incorretos.";
+        let campoErro = "geral";
+        let codigoErro = "";
+
+        try {
+          const erroJson = JSON.parse(texto);
+          mensagemErro = erroJson.mensagem || mensagemErro;
+          campoErro = erroJson.campo || campoErro;
+          codigoErro = erroJson.codigo || "";
+        } catch {
+          if (texto) mensagemErro = texto;
+          if (resposta.status === 404) {
+            campoErro = "documento";
+            codigoErro = "DOCUMENTO_NAO_CADASTRADO";
+          } else if (resposta.status === 401) {
+            campoErro = "senha";
+            codigoErro = "SENHA_INCORRETA";
+          }
+        }
+
+        setError(mensagemErro);
+        setErrorField(campoErro);
+        setErrorCode(codigoErro);
       }
     } catch (err) {
-      // Se o Java estiver desligado, cai aqui
       console.error("Erro no servidor:", err);
       setError(
-        "Não foi possível conectar ao servidor. Verifique se ele está ligado.",
+        "Não foi possível conectar ao servidor. Verifique se ele está ligado."
       );
+      setErrorField("geral");
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -126,7 +172,37 @@ const Login = () => {
               onChange={handleIdentificadorChange}
               required
               maxLength={isColetorLogin ? "14" : "18"}
+              style={
+                errorField === "documento"
+                  ? { border: "1.5px solid #ef4444" }
+                  : undefined
+              }
             />
+            {errorField === "documento" && error && (
+              <span
+                className="error-message"
+                style={{
+                  color: "#ef4444",
+                  fontSize: "0.85rem",
+                  marginTop: "6px",
+                  display: "block",
+                }}
+              >
+                {error}{" "}
+                {errorCode === "DOCUMENTO_NAO_CADASTRADO" && !isColetorLogin && (
+                  <Link
+                    to="/cadastro"
+                    style={{
+                      color: "#16a34a",
+                      fontWeight: "600",
+                      textDecoration: "underline",
+                    }}
+                  >
+                    Cadastre-se aqui
+                  </Link>
+                )}
+              </span>
+            )}
           </div>
 
           {!isColetorLogin && (
@@ -140,9 +216,14 @@ const Login = () => {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    if (e.target.value.length >= 6) setError("");
+                    limparErro("senha");
                   }}
                   required
+                  style={
+                    errorField === "senha"
+                      ? { border: "1.5px solid #ef4444" }
+                      : undefined
+                  }
                 />
                 <button
                   type="button"
@@ -154,25 +235,55 @@ const Login = () => {
                   ></i>
                 </button>
               </div>
+              {errorField === "senha" && error && (
+                <span
+                  className="error-message"
+                  style={{
+                    color: "#ef4444",
+                    fontSize: "0.85rem",
+                    marginTop: "6px",
+                    display: "block",
+                  }}
+                >
+                  {error}{" "}
+                  {errorCode === "SENHA_INCORRETA" && (
+                    <Link
+                      to="/forgot"
+                      style={{
+                        color: "#16a34a",
+                        fontWeight: "600",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Recuperar senha
+                    </Link>
+                  )}
+                </span>
+              )}
             </div>
           )}
 
-          {error && (
+          {errorField === "geral" && error && (
             <span
               className="error-message"
-              style={{ color: "red", marginTop: "5px", display: "block" }}
+              style={{
+                color: "#ef4444",
+                fontSize: "0.85rem",
+                marginTop: "5px",
+                display: "block",
+              }}
             >
               {error}
             </span>
           )}
 
-          <button type="submit" className="btn-login">
-            Entrar
+          <button type="submit" className="btn-login" disabled={carregando}>
+            {carregando ? "Entrando..." : "Entrar"}
           </button>
         </form>
 
         <div className="login-footer">
-          <a href="/forgot">Esqueceu a senha?</a>
+          <Link to="/forgot">Esqueceu a senha?</Link>
           <span>
             Não tem conta? <Link to="/cadastro">Cadastre-se</Link>
           </span>

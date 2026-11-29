@@ -1,11 +1,12 @@
 import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import Header from "./components/Header/Header";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import SolicitarColeta from "./views/SolicitarColeta/SolicitarColeta";
 import Home from "./views/Home/Home";
 import Login from "./views/Login/Login";
 import Cadastro from "./views/Login/Cadastro";
+import EsqueciSenha from "./views/Login/EsqueciSenha";
 import Rastreio from "./views/Rastreio/Rastreio";
 import PainelCooperativa from "./views/Painel-Cooperativa/PainelCooperativa";
 import ContaCooperativa from "./views/Conta-Cooperativa/ContaCooperativa";
@@ -27,6 +28,7 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Cadastro />} />
+        <Route path="/forgot" element={<EsqueciSenha />} />
 
         {/* Rotas protegidas - Usuário/Morador */}
         <Route
@@ -90,6 +92,9 @@ function App() {
             <ProtectedRoute element={<Coletor />} requiredUserType="COLETOR" />
           }
         />
+
+        {/* Fallback para evitar telas vazias */}
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
       <ToastContainer
         position="bottom-right"

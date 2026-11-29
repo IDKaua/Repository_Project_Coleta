@@ -1,6 +1,17 @@
 import React, { useState, useEffect } from "react";
 import pontosService from "../../services/pontosService";
 
+const extrairDataAgendamento = (coleta) => {
+  if (coleta.dataAgendamento) return coleta.dataAgendamento;
+  const match = coleta.descricao?.match(
+    /Agendamento:\s*(\d{4})-(\d{2})-(\d{2})/
+  );
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  return "Não informada";
+};
+
 const HistoricoColetas = () => {
   const [historico, setHistorico] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -8,16 +19,19 @@ const HistoricoColetas = () => {
 
   useEffect(() => {
     const buscarHistorico = async () => {
-      if (!usuarioLogado) return;
+      if (!usuarioLogado) {
+        setCarregando(false);
+        return;
+      }
       try {
         const response = await fetch("http://localhost:8080/api/coletas/all");
         if (response.ok) {
           const dados = await response.json();
-          // Filtra coletas deste usuário
-          const coletasUsuario = dados.filter(c => c.morador?.id === usuarioLogado.id);
-          
-          // Mapeia para o formato da tabela
-          const formatado = coletasUsuario.map(c => {
+          const coletasUsuario = dados.filter(
+            (c) => c.morador?.id === usuarioLogado.id
+          );
+
+          const formatado = coletasUsuario.map((c) => {
             let statusLabel = "Pendente";
             let statusCor = "status-aguardando";
             let icone = "fas fa-clock";
@@ -32,26 +46,26 @@ const HistoricoColetas = () => {
               icone = "fas fa-check-circle";
             }
 
-            // Calcula pontos para exibir (mesmo que ainda não tenha sido "processado" pelo polling)
-            const pts = c.status === "COLETADO" ? pontosService.calcularPontos(c) : 0;
+            const pts =
+              c.status === "COLETADO" ? pontosService.calcularPontos(c) : 0;
 
             return {
               id: c.id,
-              data: c.dataAgendamento || "N/A",
+              data: extrairDataAgendamento(c),
               itens: c.tipoResiduo || "Resíduos",
               status: statusLabel,
               cor: statusCor,
               icone: icone,
-              pontos: pts > 0 ? `+${pts} PTS` : "0 PTS"
+              pontos: pts > 0 ? `+${pts} PTS` : "0 PTS",
             };
           });
 
-          setHistorico(formatado.reverse()); // Mais recentes primeiro
+          setHistorico(formatado.reverse());
         }
       } catch (error) {
         console.error("Erro ao buscar histórico:", error);
       } finally {
-        setCarregando(setCarregando(false));
+        setCarregando(false);
       }
     };
 
@@ -66,18 +80,29 @@ const HistoricoColetas = () => {
         <table className="historico-table">
           <thead>
             <tr>
-              <th>Data <i className="fas fa-sort-down"></i></th>
+              <th>
+                Data <i className="fas fa-sort-down"></i>
+              </th>
               <th>Itens</th>
-              <th>Status <i className="fas fa-sort"></i></th>
+              <th>
+                Status <i className="fas fa-sort"></i>
+              </th>
               <th>Pontos</th>
             </tr>
           </thead>
           <tbody>
             {carregando ? (
-              <tr><td colSpan="4" style={{ textAlign: "center", padding: "20px" }}>Carregando histórico...</td></tr>
+              <tr>
+                <td
+                  colSpan="4"
+                  style={{ textAlign: "center", padding: "20px" }}
+                >
+                  Carregando histórico...
+                </td>
+              </tr>
             ) : historico.length > 0 ? (
-              historico.map((row, i) => (
-                <tr key={i}>
+              historico.map((row) => (
+                <tr key={row.id}>
                   <td>{row.data}</td>
                   <td>| {row.itens}</td>
                   <td>
@@ -89,7 +114,14 @@ const HistoricoColetas = () => {
                 </tr>
               ))
             ) : (
-              <tr><td colSpan="4" style={{ textAlign: "center", padding: "20px" }}>Nenhuma coleta encontrada.</td></tr>
+              <tr>
+                <td
+                  colSpan="4"
+                  style={{ textAlign: "center", padding: "20px" }}
+                >
+                  Nenhuma coleta encontrada.
+                </td>
+              </tr>
             )}
           </tbody>
         </table>

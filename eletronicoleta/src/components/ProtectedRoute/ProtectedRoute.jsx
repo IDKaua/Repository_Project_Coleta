@@ -1,50 +1,53 @@
-import React from "react";
-import { Navigate } from "react-router-dom";
+import React, { useEffect, useRef } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 
-const ProtectedRoute = ({ element, requiredUserType = null }) => {
-  const getUsuarioSeguro = () => {
-    try {
-      const user = localStorage.getItem("usuarioLogado");
-      if (user && user !== "undefined" && user !== "null") {
-        return JSON.parse(user);
-      }
-    } catch (error) {
-      return null;
+const getUsuarioSeguro = () => {
+  try {
+    const user = localStorage.getItem("usuarioLogado");
+    if (user && user !== "undefined" && user !== "null") {
+      return JSON.parse(user);
     }
+  } catch {
     return null;
-  };
+  }
+  return null;
+};
+
+const ProtectedRoute = ({ element, requiredUserType = null }) => {
+  const navigate = useNavigate();
+  const alertaExibidoRef = useRef(false);
 
   const usuarioLogado = getUsuarioSeguro();
+  const tipoInvalido =
+    Boolean(requiredUserType) &&
+    Boolean(usuarioLogado) &&
+    usuarioLogado.tipoUsuario !== requiredUserType;
 
-  // Se não há usuário logado e a rota requer autenticação
-  if (!usuarioLogado && requiredUserType) {
-    return <Navigate to="/login" replace />;
-  }
+  useEffect(() => {
+    if (!tipoInvalido || alertaExibidoRef.current) return;
+    alertaExibidoRef.current = true;
 
-  // Se há tipo de usuário requerido e o usuário não corresponde
-  if (
-    requiredUserType &&
-    usuarioLogado &&
-    usuarioLogado.tipoUsuario !== requiredUserType
-  ) {
-    // Mostra alerta e redireciona
     Swal.fire({
       icon: "warning",
       title: "Acesso Restrito",
       text: `Esta página é apenas para usuários do tipo ${requiredUserType}. Você está logado como ${usuarioLogado.tipoUsuario}.`,
       confirmButtonText: "Entendi",
-      didOpen: () => {
-        // Redireciona após mostrar o alerta
-        setTimeout(() => {
-          window.location.href = "/home";
-        }, 2000);
-      },
+      timer: 2500,
+      timerProgressBar: true,
+    }).then(() => {
+      navigate("/home", { replace: true });
     });
+  }, [tipoInvalido, requiredUserType, usuarioLogado?.tipoUsuario, navigate]);
+
+  if (!usuarioLogado && requiredUserType) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (tipoInvalido) {
     return null;
   }
 
-  // Se passou em todas as validações, renderiza o elemento
   return element;
 };
 

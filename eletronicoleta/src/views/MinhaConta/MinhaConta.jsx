@@ -8,14 +8,11 @@ import MeuPerfil from "./MeuPerfil";
 import MeusEnderecos from "./Meusenderecos";
 import HistoricoColetas from "./HistoricoColeta";
 
-// Removemos a importação do SolicitarColeta porque não vamos mais renderizar ele aqui dentro
-// import SolicitarColeta from "../SolicitarColeta/SolicitarColeta"; 
-
 const menuItems = [
-  { key: "perfil",    label: "Meu Perfil",           icon: "fas fa-user"           },
-  { key: "enderecos", label: "Meus Endereços",       icon: "fas fa-map-marker-alt" },
-  { key: "historico", label: "Histórico de Coletas", icon: "fas fa-table"          },
-  { key: "solicitar", label: "Solicitar Coleta",     icon: "fas fa-plus"           } // Mantivemos o botão no menu
+  { key: "perfil", label: "Meu Perfil", icon: "fas fa-user" },
+  { key: "enderecos", label: "Meus Endereços", icon: "fas fa-map-marker-alt" },
+  { key: "historico", label: "Histórico de Coletas", icon: "fas fa-table" },
+  { key: "solicitar", label: "Solicitar Coleta", icon: "fas fa-plus" },
 ];
 
 const MinhaConta = () => {
@@ -32,23 +29,21 @@ const MinhaConta = () => {
         if (!response.ok) return;
 
         const coletas = await response.json();
-        
-        // Filtra coletas que:
-        // 1. Estão com status COLETADO
-        // 2. Pertencem a este usuário
-        // 3. Ainda não foram pontuadas no frontend
-        const coletasParaPontuar = coletas.filter(c => 
-          c.status === "COLETADO" && 
-          c.morador?.id === usuarioLogado.id &&
-          !pontosService.jaFoiPontuada(c.id)
+
+        const coletasParaPontuar = coletas.filter(
+          (c) =>
+            c.status === "COLETADO" &&
+            c.morador?.id === usuarioLogado.id &&
+            !pontosService.jaFoiPontuada(c.id)
         );
 
-        coletasParaPontuar.forEach(coleta => {
+        coletasParaPontuar.forEach((coleta) => {
           const pontosGanhos = pontosService.creditarPontos(coleta);
           if (pontosGanhos > 0) {
-            toast.success(`♻️ Coleta #${coleta.id} concluída! Você ganhou +${pontosGanhos} pontos`, {
-              icon: "🌟"
-            });
+            toast.success(
+              `♻️ Coleta #${coleta.id} concluída! Você ganhou +${pontosGanhos} pontos`,
+              { icon: "🌟" }
+            );
           }
         });
       } catch (error) {
@@ -56,10 +51,7 @@ const MinhaConta = () => {
       }
     };
 
-    // Verifica imediatamente ao carregar
     verificarColetasFinalizadas();
-
-    // Polling a cada 15 segundos
     const interval = setInterval(verificarColetasFinalizadas, 15000);
 
     return () => clearInterval(interval);
@@ -67,19 +59,20 @@ const MinhaConta = () => {
 
   const renderContent = () => {
     switch (activeTab) {
-      case "perfil":    return <MeuPerfil />;
-      case "enderecos": return <MeusEnderecos />;
-      case "historico": return <HistoricoColetas />;
-      case "solicitar": return <SolicitarColeta />; // Renderiza o componente de solicitar coleta quando essa aba for clicada
-      default:          return null;
+      case "perfil":
+        return <MeuPerfil />;
+      case "enderecos":
+        return <MeusEnderecos />;
+      case "historico":
+        return <HistoricoColetas />;
+      default:
+        return null;
     }
   };
 
   return (
     <div className="conta-wrapper">
       <div className="conta-layout">
-
-        {/* Sidebar */}
         <aside className="conta-sidebar">
           <div className="sidebar-logo">
             <i className="fas fa-recycle sidebar-leaf"></i>
@@ -92,8 +85,9 @@ const MinhaConta = () => {
             {menuItems.map((item) => (
               <button
                 key={item.key}
-                className={`sidebar-item ${activeTab === item.key ? "active" : ""}`}
-                // SE O BOTÃO FOR O DE SOLICITAR, NAVEGA PARA A ROTA. SE NÃO, APENAS TROCA A ABA DO PAINEL.
+                className={`sidebar-item ${
+                  activeTab === item.key ? "active" : ""
+                }`}
                 onClick={() => {
                   if (item.key === "solicitar") {
                     navigate("/solicitar-coleta");
@@ -109,10 +103,14 @@ const MinhaConta = () => {
           </nav>
         </aside>
 
-        {/* Conteúdo */}
         <div className="conta-content">
           <div className="conta-breadcrumb">
-            <span className="breadcrumb-link" onClick={() => navigate("/home")}>Início</span>
+            <span
+              className="breadcrumb-link"
+              onClick={() => navigate("/home")}
+            >
+              Início
+            </span>
             <i className="fas fa-chevron-right breadcrumb-sep"></i>
             <span className="breadcrumb-current">Minha Conta</span>
           </div>

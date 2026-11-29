@@ -8,7 +8,10 @@ import java.util.Optional;
 
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
-    
-    // Esse método vai ser a nossa base para o Login!
+
     Optional<Usuario> findByDocumento(String documento);
+
+    boolean existsByDocumento(String documento);
+
+    boolean existsByEmail(String email);
 }

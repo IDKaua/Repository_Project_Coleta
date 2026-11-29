@@ -135,13 +135,13 @@ const Cadastro = () => {
       // 3. O React lê o que o Java respondeu
       if (resposta.ok) {
         alert("Cadastro concluído com sucesso! Bem-vindo(a) ao EcoTech.");
-        navigate('/login'); 
-      } else if (resposta.status === 500) {
-        alert("Ops! Este documento ou e-mail já está cadastrado no sistema.");
+        navigate('/login');
+      } else if (resposta.status === 409) {
+        const mensagemErro = await resposta.text();
+        alert(mensagemErro || "Ops! Este documento ou e-mail já está cadastrado no sistema.");
       } else {
         alert("Erro ao realizar o cadastro. Tente novamente.");
       }
-
     } catch (erro) {
       console.error("Erro de conexão:", erro);
       alert("Não foi possível conectar ao servidor. Verifique se o backend está ligado.");
