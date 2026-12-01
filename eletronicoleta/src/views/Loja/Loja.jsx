@@ -6,32 +6,21 @@ import { requisitar, rotas } from "../../services/api";
 import { EVENTOS, lerUsuarioLogado, notificar } from "../../services/autenticacao";
 import { logoDoParceiro } from "../../constants/parceiros";
 
-/** Os três passos mostrados a quem chega na loja sem saber como funciona. */
 const PASSOS = [
   { icone: "fas fa-truck", texto: "Solicite a coleta do seu lixo eletrônico" },
   { icone: "fas fa-star", texto: "Ganhe pontos quando a coleta for concluída" },
   { icone: "fas fa-ticket-alt", texto: "Troque os pontos por cupons dos parceiros" },
 ];
 
-/** Etiqueta pequena dos cartões ("Vale 30 dias", "Restam 12"). */
 const ETIQUETA =
   "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold";
 
-/** Cor e texto da etiqueta de estoque, conforme o que sobrou. */
 const etiquetaDoEstoque = (estoque) => {
   if (estoque <= 0) return { texto: "Esgotado", classes: "bg-[#f3f4f6] text-[#6b7280]" };
   if (estoque <= 5) return { texto: `Últimas ${estoque}`, classes: "bg-[#fef3c7] text-[#92400e]" };
   return { texto: `Restam ${estoque}`, classes: "bg-eco-100 text-eco-700" };
 };
 
-/**
- * Cartão de um cupom da vitrine.
- *
- * @param {object}   cupom    Cupom como veio da API.
- * @param {object}   botao    { rotulo, habilitado } calculados pela página.
- * @param {boolean}  trocando Verdadeiro enquanto a troca deste cupom está em curso.
- * @param {Function} aoClicar Ação do botão.
- */
 const CartaoDeCupom = ({ cupom, botao, trocando, aoClicar }) => {
   const logo = logoDoParceiro(cupom.parceiro);
   const estoque = etiquetaDoEstoque(cupom.estoque);
@@ -43,12 +32,17 @@ const CartaoDeCupom = ({ cupom, botao, trocando, aoClicar }) => {
                   hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(0,0,0,0.1)]
                   ${cupom.estoque <= 0 ? "opacity-70" : ""}`}
     >
-      {/* Faixa com a logo do parceiro, nas cores da marca */}
       <div
         style={{ background: logo.fundo, color: logo.texto }}
-        className="flex h-24 items-center justify-center border-b border-[#eef2ef] text-xl font-extrabold tracking-[0.3px]"
+        className="flex h-24 items-center justify-center gap-2 border-b border-[#eef2ef] text-xl font-extrabold tracking-[0.3px]"
       >
-        {logo.rotulo}
+        {logo.icone && !logo.iconeDepois && (
+          <i className={logo.icone} aria-hidden="true"></i>
+        )}
+        <span>{logo.rotulo}</span>
+        {logo.icone && logo.iconeDepois && (
+          <i className={logo.icone} aria-hidden="true"></i>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-5">
@@ -86,13 +80,6 @@ const CartaoDeCupom = ({ cupom, botao, trocando, aoClicar }) => {
   );
 };
 
-/**
- * Loja de cupons.
- *
- * Aberta a qualquer visitante: quem não tem conta vê o que pode ganhar. Só o
- * morador troca, e quem confere saldo, estoque e validade é o back-end; a tela
- * só desabilita os botões para poupar um clique que seria recusado.
- */
 const Loja = () => {
   const navigate = useNavigate();
   const usuario = lerUsuarioLogado();
@@ -102,11 +89,9 @@ const Loja = () => {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [saldo, setSaldo] = useState(0);
-  // Cupons dos quais o morador já tem um código ainda válido
   const [jaTem, setJaTem] = useState(new Set());
   const [trocandoId, setTrocandoId] = useState(null);
 
-  /** Busca a vitrine e, para o morador, o saldo e os cupons que ele já tem. */
   const carregar = useCallback(async () => {
     try {
       const [vitrine, pontos, meusCupons] = await Promise.all([
@@ -134,7 +119,6 @@ const Loja = () => {
     carregar();
   }, [carregar]);
 
-  /** O que o botão de cada cartão diz e se dá para clicar. */
   const botaoDoCupom = (cupom) => {
     if (!usuario) return { rotulo: "Entrar para trocar", habilitado: true };
     if (!ehMorador) return { rotulo: "Só para moradores", habilitado: false };
@@ -144,7 +128,6 @@ const Loja = () => {
     return { rotulo: "Trocar", habilitado: true };
   };
 
-  /** Confirma, troca e mostra o código gerado. */
   const trocar = async (cupom) => {
     if (!usuario) {
       navigate("/login");
@@ -170,8 +153,6 @@ const Loja = () => {
       notificar(EVENTOS.PONTOS_ATUALIZADOS);
       await carregar();
 
-      /* O código só tem letras maiúsculas, números e hífen (o back-end gera
-         assim), então pode ir direto no HTML do aviso. */
       Swal.fire({
         icon: "success",
         title: "Cupom garantido!",
@@ -195,7 +176,6 @@ const Loja = () => {
         text: falha.message || "Tente novamente em instantes.",
         confirmButtonText: "Entendi",
       });
-      // Estoque ou saldo podem ter mudado: mostra os números de agora
       carregar();
     } finally {
       setTrocandoId(null);
@@ -205,7 +185,6 @@ const Loja = () => {
   return (
     <div className="min-h-screen bg-eco-200 pb-16 pt-cabecalho text-carvao-900">
       <main className="mx-auto w-full max-w-[1100px] px-4 pt-8 md:px-5">
-        {/* ---------- Apresentação e saldo ---------- */}
         <section
           className="flex flex-col gap-6 rounded-3xl bg-gradient-to-r from-eco-950 to-eco-700 p-7
                      text-white shadow-[0_12px_30px_rgba(15,61,46,0.25)] md:flex-row md:items-center
@@ -215,7 +194,6 @@ const Loja = () => {
             <p className="m-0 mb-2 text-xs font-bold uppercase tracking-[3px] text-eco-400">
               Loja EcoTech
             </p>
-            {/* text-white explícito: o h1 global do index.css tem cor própria */}
             <h1 className="m-0 mb-3 text-[clamp(1.6rem,3.5vw,2.3rem)] font-black leading-tight tracking-normal text-white">
               Troque seus pontos por cupons
             </h1>
@@ -265,7 +243,6 @@ const Loja = () => {
           </div>
         </section>
 
-        {/* ---------- Como funciona ---------- */}
         <ol className="m-0 mt-6 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
           {PASSOS.map((passo, indice) => (
             <li
@@ -282,7 +259,6 @@ const Loja = () => {
           ))}
         </ol>
 
-        {/* ---------- Vitrine ---------- */}
         <div className="mb-4 mt-10 flex flex-wrap items-end justify-between gap-2">
           <h2 className="m-0 text-xl font-extrabold text-carvao-800">Cupons disponíveis</h2>
           <p className="m-0 flex items-center gap-1.5 text-xs text-carvao-600">

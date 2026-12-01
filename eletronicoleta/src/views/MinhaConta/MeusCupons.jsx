@@ -6,11 +6,6 @@ import { requisitar, rotas } from "../../services/api";
 import { logoDoParceiro } from "../../constants/parceiros";
 import { CARTAO, TITULO_SECAO } from "./estilos";
 
-/**
- * Painel "Meus Cupons": os cupons que o morador trocou na loja, com o código
- * para mostrar no parceiro. Os vencidos continuam na lista, apagados, para a
- * pessoa saber o que já usou ou perdeu.
- */
 const MeusCupons = () => {
   const [cupons, setCupons] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -30,7 +25,6 @@ const MeusCupons = () => {
     buscar();
   }, []);
 
-  /** Copia o código para a pessoa colar no app ou site do parceiro. */
   const copiar = async (codigo) => {
     try {
       await navigator.clipboard.writeText(codigo);
@@ -67,13 +61,18 @@ const MeusCupons = () => {
                 className={`flex flex-col gap-3 rounded-xl border border-[#e5e7eb] p-4 sm:flex-row sm:items-center
                             ${cupom.vencido ? "bg-[#f9fafb] opacity-60" : "bg-white"}`}
               >
-                {/* Logo do parceiro em miniatura */}
                 <div
                   style={{ background: logo.fundo, color: logo.texto }}
-                  className="flex h-14 w-full shrink-0 items-center justify-center rounded-lg border border-[#eef2ef]
+                  className="flex h-14 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#eef2ef]
                              px-2 text-sm font-extrabold sm:w-28"
                 >
-                  {logo.rotulo}
+                  {logo.icone && !logo.iconeDepois && (
+                    <i className={logo.icone} aria-hidden="true"></i>
+                  )}
+                  <span>{logo.rotulo}</span>
+                  {logo.icone && logo.iconeDepois && (
+                    <i className={logo.icone} aria-hidden="true"></i>
+                  )}
                 </div>
 
                 <div className="min-w-0 flex-1">

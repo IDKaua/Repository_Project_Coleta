@@ -1,28 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { PARCEIROS } from "../../constants/parceiros";
 
-/** Empresas parceiras, divididas em dois grupos que se alternam na tela. */
 const GRUPOS_DE_PARCEIROS = [PARCEIROS.slice(0, 4), PARCEIROS.slice(4)];
-
-/** Tempo que cada grupo fica visível antes da troca. */
 const INTERVALO_DA_TROCA_MS = 3000;
-
-/** Duração do desaparecimento, antes do próximo grupo entrar. */
 const DURACAO_DO_FADE_MS = 600;
 
-/**
- * Seção "Empresas parceiras" da página inicial.
- *
- * Mostra quatro logos por vez, alternando entre dois grupos a cada 3 segundos.
- * A seção inteira entra animada na primeira vez que aparece na tela.
- */
 const Parcerias = () => {
   const [indiceDoGrupo, setIndiceDoGrupo] = useState(0);
   const [saindo, setSaindo] = useState(false);
   const [visivel, setVisivel] = useState(false);
   const refSecao = useRef(null);
 
-  /** Anima a entrada da seção na primeira vez que ela aparece na tela. */
   useEffect(() => {
     const observador = new IntersectionObserver(
       ([entrada]) => {
@@ -38,11 +26,6 @@ const Parcerias = () => {
     return () => observador.disconnect();
   }, []);
 
-  /**
-   * Alterna entre os dois grupos de logos.
-   * A troca é feita em duas etapas: primeiro as logos atuais desaparecem,
-   * só então o grupo muda — evitando que as marcas "pisquem" trocadas.
-   */
   useEffect(() => {
     const intervalo = setInterval(() => {
       setSaindo(true);
@@ -76,7 +59,6 @@ const Parcerias = () => {
         pontos em vantagens e aproveite benefícios especiais.
       </p>
 
-      {/* Grade de logos: 2 colunas no celular, 4 a partir do tablet */}
       <div
         className={`mx-auto grid max-w-[400px] grid-cols-2 gap-5 transition-[opacity,transform]
                     duration-500 md:max-w-[860px] md:grid-cols-4
@@ -90,18 +72,23 @@ const Parcerias = () => {
           <div
             key={empresa.nome}
             style={{ background: empresa.fundo, color: empresa.texto }}
-            className="flex min-h-[90px] items-center justify-center rounded-2xl px-4 py-7
+            className="flex min-h-[90px] items-center justify-center gap-2 rounded-2xl px-4 py-7
                        text-[clamp(0.85rem,1.5vw,1.05rem)] font-extrabold tracking-[0.3px]
                        shadow-[0_6px_20px_rgba(0,0,0,0.07)]
                        transition-[transform,box-shadow] duration-300
                        hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(0,0,0,0.12)]"
           >
+            {empresa.icone && !empresa.iconeDepois && (
+              <i className={empresa.icone} aria-hidden="true"></i>
+            )}
             <span>{empresa.rotulo}</span>
+            {empresa.icone && empresa.iconeDepois && (
+              <i className={empresa.icone} aria-hidden="true"></i>
+            )}
           </div>
         ))}
       </div>
 
-      {/* Bolinhas indicando qual dos dois grupos está à mostra */}
       <div className="mt-6 flex justify-center gap-2">
         {GRUPOS_DE_PARCEIROS.map((_, indice) => (
           <span

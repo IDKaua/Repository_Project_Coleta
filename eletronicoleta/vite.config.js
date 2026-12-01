@@ -1,77 +1,99 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
+import { sessaoExpirada } from "./autenticacao";
 
-/** Onde o back-end Spring Boot está rodando nesta máquina. */
-const BACKEND = "http://localhost:8080";
+// Sem VITE_API_URL definida, usa caminhos relativos (/api e /ws) via proxy do Vite.
+const ENDERECO_CONFIGURADO = import.meta.env.VITE_API_URL;
 
-/**
- * Reescreve o cabeçalho `Origin` das requisições repassadas ao back-end.
- *
- * O back-end só aceita as origens listadas em `app.cors.origens`, no
- * application.properties — por padrão, só `http://localhost:5173` (vale para
- * a API e para o WebSocket). Quando alguém acessa o sistema por outro
- * endereço — o link de um túnel, ou o IP da máquina na rede local —, o
- * navegador envia a origem real e o back-end recusaria tudo com erro de CORS.
- *
- * Como o repasse acontece aqui no servidor de desenvolvimento, e não no
- * navegador, dá para apresentar a origem que o back-end espera. Assim o
- * projeto pode ser aberto de qualquer endereço sem precisar alterar o Java.
- */
-const fingirOrigemLocal = (proxy) => {
-  proxy.on("proxyReq", (req) => req.setHeader("origin", "http://localhost:5173"));
-  proxy.on("proxyReqWs", (req) => req.setHeader("origin", "http://localhost:5173"));
+export const API_URL = (ENDERECO_CONFIGURADO ?? "").replace(/\/$/, "");
+
+export const WS_URL = `${API_URL}/ws`;
+
+export const rotas = {
+  // ----- Usuários e autenticação -----
+  cadastrarUsuario: () => `${API_URL}/api/usuarios/cadastrar`,
+  login: () => `${API_URL}/api/usuarios/login`,
+  logout: () => `${API_URL}/api/usuarios/logout`,
+  atualizarPerfil: () => `${API_URL}/api/usuarios/eu`,
+  fotoDePerfil: () => `${API_URL}/api/usuarios/eu/foto`,
+
+  // ----- Meus Endereços -----
+  enderecos: () => `${API_URL}/api/enderecos`,
+  endereco: (enderecoId) => `${API_URL}/api/enderecos/${enderecoId}`,
+
+  // ----- Coletas -----
+  minhasColetas: () => `${API_URL}/api/coletas/minhas`,
+  posicaoDaColeta: (coletaId) => `${API_URL}/api/coletas/${coletaId}/posicao`,
+  solicitarColeta: () => `${API_URL}/api/coletas/solicitar`,
+  pontos: () => `${API_URL}/api/pontos`,
+
+  // ----- Mapa e pontos de entrega -----
+  mapa: () => `${API_URL}/api/mapa`,
+  pontosDeEntrega: () => `${API_URL}/api/cooperativas/pontos-entrega`,
+  pontoDeEntrega: (pontoId) => `${API_URL}/api/cooperativas/pontos-entrega/${pontoId}`,
+
+  // ----- Loja -----
+  cuponsDaLoja: () => `${API_URL}/api/loja/cupons`,
+  trocarCupom: (cupomId) => `${API_URL}/api/loja/cupons/${cupomId}/trocar`,
+  meusCupons: () => `${API_URL}/api/loja/meus-cupons`,
+
+  // ----- Fotos e operação da coleta -----
+  fotosDaColeta: (coletaId) => `${API_URL}/api/coletas/${coletaId}/fotos`,
+  fotoDaColeta: (coletaId, fotoId) => `${API_URL}/api/coletas/${coletaId}/fotos/${fotoId}`,
+  atribuirColetor: (coletaId, coletorId) => `${API_URL}/api/coletas/atribuir/${coletaId}/${coletorId}`,
+  finalizarColeta: (coletaId) => `${API_URL}/api/coletas/finalizar/${coletaId}`,
+  excluirColeta: (coletaId) => `${API_URL}/api/coletas/excluir/${coletaId}`,
+  iniciarTriagem: (coletaId) => `${API_URL}/api/coletas/triagem/${coletaId}/iniciar`,
+  concluirTriagem: (coletaId) => `${API_URL}/api/coletas/triagem/${coletaId}/concluir`,
+
+  // ----- Mural de coletas -----
+  coletasDisponiveis: () => `${API_URL}/api/coletas/disponiveis`,
+  coletasRecusadas: () => `${API_URL}/api/coletas/recusadas`,
+  aceitarColeta: (coletaId) => `${API_URL}/api/coletas/aceitar/${coletaId}`,
+  recusarColeta: (coletaId) => `${API_URL}/api/coletas/recusar/${coletaId}`,
+
+  // ----- Cooperativas e coletores -----
+  coletoresDaCooperativa: () => `${API_URL}/api/cooperativas/meus-coletores`,
+  perfilColetor: () => `${API_URL}/api/coletores/eu`,
+  buscarCandidato: (documento) =>
+    `${API_URL}/api/cooperativas/buscar-candidato?documento=${encodeURIComponent(documento)}`,
+  cadastrarColetor: () => `${API_URL}/api/cooperativas/cadastrar-coletor`,
+  removerColetor: (coletorId) => `${API_URL}/api/cooperativas/coletores/${coletorId}`,
 };
 
-/**
- * Configuração do Vite (empacotador do front-end).
- *
- * Plugins:
- *  - react()       -> habilita JSX e o Fast Refresh durante o desenvolvimento.
- *  - tailwindcss() -> plugin oficial do Tailwind v4. Substitui a antiga dupla
- *                     postcss + autoprefixer, que por isso foi removida.
- */
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+export function urlDaFotoDePerfil(usuario) {
+  return usuario?.fotoVersao ? `${rotas.fotoDePerfil()}?v=${usuario.fotoVersao}` : null;
+}
 
-  server: {
-    /* `host: true` faz o servidor atender em todos os endereços da máquina, e
-       não só em localhost — é o que permite abrir o projeto pelo IP da rede
-       local ou por um túnel. */
-    host: true,
+export async function requisitar(url, { metodo = "GET", corpo, autenticando = false } = {}) {
+  const ehFormulario = corpo instanceof FormData;
 
-    /* Libera qualquer domínio de túnel a acessar o servidor de
-       desenvolvimento. Sem isto o Vite recusa a conexão por segurança. */
-    allowedHosts: true,
+  const resposta = await fetch(url, {
+    method: metodo,
+    credentials: "include",
+    headers: corpo && !ehFormulario ? { "Content-Type": "application/json" } : undefined,
+    body: corpo ? (ehFormulario ? corpo : JSON.stringify(corpo)) : undefined,
+  });
 
-    /* O front-end chama a API por caminho relativo (/api/...) e o Vite repassa
-       para o back-end. Com isso site e API ficam no MESMO endereço, e o
-       navegador nem chega a fazer verificação de CORS. */
-    proxy: {
-      "/api": {
-        target: BACKEND,
-        changeOrigin: true,
-        /* Anota o IP de quem chamou no cabeçalho X-Forwarded-For. Sem isto o
-           back-end vê toda requisição vindo daqui (127.0.0.1), e o limite de
-           tentativas por IP valeria para todo mundo junto. */
-        xfwd: true,
-        configure: fingirOrigemLocal,
-      },
-      // O rastreio em tempo real usa WebSocket, daí o `ws: true`.
-      "/ws": {
-        target: BACKEND,
-        changeOrigin: true,
-        ws: true,
-        configure: fingirOrigemLocal,
-      },
-    },
-  },
+  const textoResposta = await resposta.text();
 
-  define: {
-    // A biblioteca sockjs-client (usada no rastreio em tempo real) foi escrita
-    // para Node e espera encontrar a variável global `global`. No navegador ela
-    // não existe, então apontamos para `window` para evitar o erro
-    // "global is not defined" ao abrir a tela de rastreio.
-    global: "window",
-  },
-});
+  let dados = textoResposta;
+  try {
+    dados = textoResposta ? JSON.parse(textoResposta) : null;
+  } catch {
+    // Resposta em texto puro (ex.: mensagens de sucesso ou erro da API)
+  }
+
+  if (resposta.status === 401 && !autenticando) {
+    sessaoExpirada();
+    throw new Error("Sua sessão expirou. Entre novamente.");
+  }
+
+  if (!resposta.ok) {
+    throw new Error(
+      typeof dados === "string" && dados
+        ? dados
+        : `Falha na requisição (erro ${resposta.status}).`
+    );
+  }
+
+  return dados;
+}

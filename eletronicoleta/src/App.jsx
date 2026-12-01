@@ -29,12 +29,8 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Cadastro />} />
-<<<<<<< HEAD
         <Route path="/forgot" element={<EsqueciSenha />} />
-=======
-        {/* Aberta a todos; trocar exige ser morador, e a própria tela trata */}
         <Route path="/loja" element={<Loja />} />
->>>>>>> c7cc46c31e05d9fe8a7d6bf7c601e643298f541e
 
         {/* Rotas protegidas - Usuário/Morador */}
         <Route
@@ -98,18 +94,15 @@ function App() {
             <ProtectedRoute element={<Coletor />} requiredUserType="COLETOR" />
           }
         />
-<<<<<<< HEAD
-
-        {/* Fallback para evitar telas vazias */}
-        <Route path="*" element={<Navigate to="/home" replace />} />
-=======
         <Route
           path="/conta-coletor"
           element={
             <ProtectedRoute element={<ContaColetor />} requiredUserType="COLETOR" />
           }
         />
->>>>>>> c7cc46c31e05d9fe8a7d6bf7c601e643298f541e
+
+        {/* Fallback para evitar telas vazias */}
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
       <ToastContainer
         position="bottom-right"

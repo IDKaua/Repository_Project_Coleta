@@ -2,27 +2,13 @@ import React from "react";
 import FotosDaColeta from "../../../components/FotosDaColeta/FotosDaColeta";
 import { formatarData, formatarHora } from "../../../services/agendamento";
 
-/** Cartão branco base dos dois blocos desta coluna. */
 const CARTAO =
   "w-full overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)]";
 
-/** Título discreto do bloco "Resumo da coleta". */
 const TITULO_RESUMO =
-  "m-0 mb-3.5 text-[11px] font-bold uppercase tracking-[0.5px] text-[#999]";
+  "m-0 mb-3.5 text-left text-[11px] font-bold uppercase tracking-[0.5px] text-[#999]";
 
-/**
- * Coluna com as instruções da coleta e o resumo do que será recolhido.
- *
- * Tem dois estados bem diferentes: antes da coleta mostra o dia e a hora que o
- * morador agendou num cartão verde-claro; depois de concluída o cartão vira
- * verde forte com a mensagem de parabéns.
- *
- * @param {object}  coleta     Coleta atribuída, ou null.
- * @param {boolean} coletado   Verdadeiro depois que o coletor chega ao destino.
- * @param {boolean} carregando Indica que a busca na API ainda não terminou.
- */
 function ColetaDetails({ coleta, coletado, carregando }) {
-  /** Bloco de resumo exibido nos estados sem coleta carregada. */
   const resumoVazio = (mensagem) => (
     <div className="flex w-full flex-col gap-4">
       <div className={`${CARTAO} p-4 md:p-5`}>
@@ -41,10 +27,17 @@ function ColetaDetails({ coleta, coletado, carregando }) {
     ? "Em rota"
     : coleta.status || "Pendente";
 
-  /** Uma linha do resumo: ícone, rótulo e valor. */
-  const itemDoResumo = (icone, rotulo, valor, classesDoValor = "text-[#333]") => (
-    <div className="mb-3 flex gap-3 border-b border-[#f0f0f0] pb-3 last:mb-0 last:border-b-0 last:pb-0 md:mb-3.5 md:pb-3.5">
-      <span className="flex shrink-0 items-start pt-0.5 text-lg">{icone}</span>
+  const itemDoResumo = (
+    icone,
+    rotulo,
+    valor,
+    classesDoValor = "text-[#333]",
+    classesDoIcone = "text-eco-700"
+  ) => (
+    <div className="mb-3 flex gap-3 border-b border-[#f0f0f0] pb-3 text-left last:mb-0 last:border-b-0 last:pb-0 md:mb-3.5 md:pb-3.5">
+      <span className={`flex w-5 shrink-0 items-start justify-center pt-0.5 text-base ${classesDoIcone}`}>
+        <i className={`fas ${icone}`} aria-hidden="true"></i>
+      </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 mb-[3px] text-[11px] font-semibold uppercase tracking-[0.3px] text-[#999]">
           {rotulo}
@@ -58,7 +51,6 @@ function ColetaDetails({ coleta, coletado, carregando }) {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      {/* ---------- Instruções / conclusão ---------- */}
       <div
         className={`${CARTAO} p-4 transition-[background,border-color] duration-500 md:p-5
                     ${
@@ -69,9 +61,12 @@ function ColetaDetails({ coleta, coletado, carregando }) {
       >
         <div className="mb-3 flex items-center gap-2.5">
           <span
-            className={`text-lg transition-colors duration-[400ms] ${coletado ? "text-white" : "text-eco-700"}`}
+            className={`text-base transition-colors duration-[400ms] ${coletado ? "text-white" : "text-eco-700"}`}
           >
-            {coletado ? "🎉" : "✓"}
+            <i
+              className={`fas ${coletado ? "fa-circle-check" : "fa-check"}`}
+              aria-hidden="true"
+            ></i>
           </span>
           <h2
             className={`m-0 text-[13px] font-bold tracking-[0.5px] transition-colors duration-[400ms]
@@ -106,34 +101,37 @@ function ColetaDetails({ coleta, coletado, carregando }) {
         </div>
       </div>
 
-      {/* ---------- Resumo ---------- */}
       <div className={`${CARTAO} p-4 md:p-5`}>
         <h2 className={TITULO_RESUMO}>RESUMO DA COLETA</h2>
 
         {itemDoResumo(
-          "♻️",
+          "fa-recycle",
           "Itens:",
           coleta.tipoResiduo || coleta.descricao || "Resíduos"
         )}
 
-        {itemDoResumo("📍", "Destino:", coleta.endereco || "Endereço não informado")}
+        {itemDoResumo(
+          "fa-location-dot",
+          "Destino:",
+          coleta.endereco || "Endereço não informado"
+        )}
 
         {itemDoResumo(
-          "📞",
+          "fa-phone",
           "Contato:",
           coleta.morador?.telefone || coleta.telefone || "Telefone não informado"
         )}
 
         {itemDoResumo(
-          coletado ? "✅" : "🔄",
+          coletado ? "fa-circle-check" : "fa-arrows-rotate",
           "Status:",
           rotuloDoStatus,
+          coletado ? "text-eco-700" : "text-info",
           coletado ? "text-eco-700" : "text-info"
         )}
 
-        {/* O que o morador fotografou: o coletor sabe o que vai buscar */}
         {coleta.fotos?.length > 0 && (
-          <div className="pt-3">
+          <div className="pt-3 text-left">
             <p className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-[0.3px] text-[#999]">
               Fotos do material:
             </p>

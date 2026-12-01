@@ -1,89 +1,92 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import "./login.css";
+import { API_URL, requisitar } from "../../services/api";
+
+const TAMANHO_MINIMO_DA_SENHA = 6;
+
+const CLASSES_CAMPO =
+  "w-full rounded-lg border border-[#e0e0e0] bg-[#fcfcfc] p-[14px] text-[15px] text-[#333] " +
+  "caret-[#333] placeholder:text-[#9ca3af] transition-all duration-300 outline-none focus:border-eco-800";
+
+const CLASSES_ROTULO = "mb-2 block font-semibold text-[#333]";
 
 const EsqueciSenha = () => {
+  const navigate = useNavigate();
+
   const [documento, setDocumento] = useState("");
   const [email, setEmail] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
-  const navigate = useNavigate();
+  const handleDocumentoChange = (evento) => {
+    let valor = evento.target.value.replace(/\D/g, "");
 
-  const handleDocumentoChange = (e) => {
-    let value = e.target.value.replace(/\D/g, "");
-    if (value.length <= 11) {
-      value = value.replace(/(\d{3})(\d)/, "$1.$2");
-      value = value.replace(/(\d{3})(\d)/, "$1.$2");
-      value = value.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+    if (valor.length <= 11) {
+      valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
+      valor = valor.replace(/(\d{3})(\d)/, "$1.$2");
+      valor = valor.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
     } else {
-      value = value.substring(0, 14);
-      value = value.replace(/^(\d{2})(\d)/, "$1.$2");
-      value = value.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3");
-      value = value.replace(/\.(\d{3})(\d)/, ".$1/$2");
-      value = value.replace(/(\d{4})(\d)/, "$1-$2");
+      valor = valor.substring(0, 14);
+      valor = valor.replace(/^(\d{2})(\d)/, "$1.$2");
+      valor = valor.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3");
+      valor = valor.replace(/\.(\d{3})(\d)/, ".$1/$2");
+      valor = valor.replace(/(\d{4})(\d)/, "$1-$2");
     }
-    setDocumento(value);
+
+    setDocumento(valor);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
+  const handleSubmit = async (evento) => {
+    evento.preventDefault();
 
-    if (novaSenha.length < 6) {
-      setError("A nova senha deve ter pelo menos 6 caracteres.");
+    if (novaSenha.length < TAMANHO_MINIMO_DA_SENHA) {
+      setErro(`A nova senha deve ter pelo menos ${TAMANHO_MINIMO_DA_SENHA} caracteres.`);
       return;
     }
 
     if (novaSenha !== confirmarSenha) {
-      setError("As senhas não coincidem.");
+      setErro("As senhas não coincidem.");
       return;
     }
 
+    setErro("");
     setCarregando(true);
+
     try {
-      const resposta = await fetch(
-        "http://localhost:8080/api/usuarios/redefinir-senha",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ documento, email, novaSenha }),
-        }
-      );
+      await requisitar(`${API_URL}/api/usuarios/redefinir-senha`, {
+        metodo: "POST",
+        corpo: { documento, email, novaSenha },
+        autenticando: true,
+      });
 
-      const mensagem = await resposta.text();
-
-      if (resposta.ok) {
-        alert(mensagem || "Senha redefinida com sucesso!");
-        navigate("/login");
-      } else {
-        setError(mensagem || "Não foi possível redefinir a senha.");
-      }
-    } catch (err) {
-      console.error("Erro ao redefinir senha:", err);
-      setError(
-        "Não foi possível conectar ao servidor. Verifique se ele está ligado."
-      );
+      alert("Senha redefinida com sucesso! Agora você pode entrar.");
+      navigate("/login");
+    } catch (falha) {
+      console.error("Erro ao redefinir senha:", falha);
+      setErro(falha.message || "Não foi possível redefinir a senha.");
     } finally {
       setCarregando(false);
     }
   };
 
   return (
-    <div className="login-container">
-      <div className="login-box">
-        <div className="login-logo">
-          <span className="icon-leaf">🌿</span>
-          <h2>EcoTech</h2>
-          <p>Recuperação de Senha</p>
+    <div className="flex min-h-screen items-center justify-center bg-eco-200 px-5 pb-10 pt-[100px]">
+      <div className="w-full max-w-[400px] rounded-xl bg-white p-10 text-center shadow-[0_10px_25px_rgba(0,0,0,0.2)]">
+        <div>
+          <i className="fas fa-leaf text-[40px] text-eco-700" aria-hidden="true"></i>
+          <h2 className="mb-[5px] mt-2.5 text-[28px] text-eco-800">Recuperar Senha</h2>
+          <p className="mb-[30px] text-sm text-[#666]">
+            Confirme seus dados para definir uma nova senha
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="login-form">
-          <div className="input-group">
-            <label htmlFor="documento">CPF ou CNPJ</label>
+        <form onSubmit={handleSubmit}>
+          <div className="mb-4 text-left">
+            <label htmlFor="documento" className={CLASSES_ROTULO}>
+              CPF ou CNPJ
+            </label>
             <input
               type="text"
               id="documento"
@@ -91,76 +94,75 @@ const EsqueciSenha = () => {
               value={documento}
               onChange={handleDocumentoChange}
               required
-              maxLength="18"
+              maxLength={18}
+              className={CLASSES_CAMPO}
             />
           </div>
 
-          <div className="input-group">
-            <label htmlFor="email">E-mail cadastrado</label>
+          <div className="mb-4 text-left">
+            <label htmlFor="email" className={CLASSES_ROTULO}>
+              E-mail cadastrado
+            </label>
             <input
               type="email"
               id="email"
-              placeholder="Digite seu e-mail"
+              placeholder="seu@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              className={CLASSES_CAMPO}
             />
           </div>
 
-          <div className="input-group">
-            <label htmlFor="novaSenha">Nova Senha</label>
-            <div className="password-wrapper">
-              <input
-                type={showPassword ? "text" : "password"}
-                id="novaSenha"
-                placeholder="Mínimo 6 caracteres"
-                value={novaSenha}
-                onChange={(e) => setNovaSenha(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="toggle-password"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                <i
-                  className={`fas ${showPassword ? "fa-eye-slash" : "fa-eye"}`}
-                ></i>
-              </button>
-            </div>
+          <div className="mb-4 text-left">
+            <label htmlFor="novaSenha" className={CLASSES_ROTULO}>
+              Nova Senha
+            </label>
+            <input
+              type="password"
+              id="novaSenha"
+              placeholder={`Mínimo ${TAMANHO_MINIMO_DA_SENHA} caracteres`}
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+              required
+              className={CLASSES_CAMPO}
+            />
           </div>
 
-          <div className="input-group">
-            <label htmlFor="confirmarSenha">Confirmar Nova Senha</label>
+          <div className="mb-5 text-left">
+            <label htmlFor="confirmarSenha" className={CLASSES_ROTULO}>
+              Confirmar Nova Senha
+            </label>
             <input
-              type={showPassword ? "text" : "password"}
+              type="password"
               id="confirmarSenha"
               placeholder="Repita a nova senha"
               value={confirmarSenha}
               onChange={(e) => setConfirmarSenha(e.target.value)}
               required
+              className={CLASSES_CAMPO}
             />
           </div>
 
-          {error && (
-            <span
-              className="error-message"
-              style={{ color: "red", marginTop: "5px", display: "block" }}
-            >
-              {error}
-            </span>
+          {erro && (
+            <span className="mb-3 block text-xs text-[#ff4d4d]">{erro}</span>
           )}
 
-          <button type="submit" className="btn-login" disabled={carregando}>
+          <button
+            type="submit"
+            disabled={carregando}
+            className="w-full cursor-pointer rounded-md border-0 bg-eco-800 p-[14px]
+                       text-base font-bold text-white transition-colors duration-300
+                       hover:bg-eco-850 disabled:cursor-wait disabled:opacity-60"
+          >
             {carregando ? "Salvando..." : "Redefinir Senha"}
           </button>
         </form>
 
-        <div className="login-footer">
-          <Link to="/login">Voltar para o Login</Link>
-          <span>
-            Não tem conta? <Link to="/cadastro">Cadastre-se</Link>
-          </span>
+        <div className="mt-[25px] text-sm">
+          <Link to="/login" className="text-[#33cf48] no-underline hover:underline">
+            Voltar para o Login
+          </Link>
         </div>
       </div>
     </div>

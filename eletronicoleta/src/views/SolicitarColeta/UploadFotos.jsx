@@ -1,23 +1,11 @@
 import React, { useRef } from "react";
 import { CARTAO_COLETA } from "./estilos";
 
-/** Quantidade máxima de fotos aceitas por solicitação. */
 const MAXIMO_DE_FOTOS = 3;
 
-/**
- * Cartão "Anexar Fotos": permite anexar até três imagens do material.
- *
- * Aqui as fotos só são escolhidas e exibidas. Quem as envia é a tela de
- * solicitação, logo depois de criar a coleta. O limite de três é o mesmo do
- * back-end (FotoService.MAXIMO_POR_COLETA).
- *
- * @param {Array}    fotos    Fotos já escolhidas ({ file, url }).
- * @param {Function} setFotos Atualiza a lista de fotos.
- */
 const UploadFotos = ({ fotos, setFotos }) => {
   const referenciaDoArquivo = useRef(null);
 
-  /** Acrescenta os arquivos escolhidos, respeitando o limite de três. */
   const handleFileChange = (evento) => {
     const arquivos = Array.from(evento.target.files);
 
@@ -32,16 +20,9 @@ const UploadFotos = ({ fotos, setFotos }) => {
     }));
 
     setFotos([...fotos, ...novasFotos]);
-
-    // Limpa o campo para que escolher o mesmo arquivo de novo dispare o evento.
     evento.target.value = "";
   };
 
-  /**
-   * Remove uma foto da lista.
-   * O stopPropagation evita que o clique no "x" abra o seletor de arquivos,
-   * já que o botão fica dentro da área clicável da miniatura.
-   */
   const removerFoto = (indice, evento) => {
     evento.stopPropagation();
     setFotos(fotos.filter((_, i) => i !== indice));
@@ -52,7 +33,7 @@ const UploadFotos = ({ fotos, setFotos }) => {
   return (
     <section className={CARTAO_COLETA}>
       <div className="text-center">
-        <i className="fas fa-camera text-[35px] text-[#4b5563]"></i>
+        <i className="fas fa-camera text-[35px] text-[#4b5563]" aria-hidden="true"></i>
 
         <h3 className="my-2.5 text-lg">Anexar Fotos</h3>
 
@@ -70,8 +51,6 @@ const UploadFotos = ({ fotos, setFotos }) => {
         />
       </div>
 
-      {/* Três espaços fixos: os vazios convidam ao clique, os preenchidos
-          mostram a miniatura com o botão de remover. */}
       <div className="flex justify-center gap-[50px]">
         {Array.from({ length: MAXIMO_DE_FOTOS }, (_, indice) => (
           <div
@@ -96,13 +75,13 @@ const UploadFotos = ({ fotos, setFotos }) => {
                   aria-label={`Remover foto ${indice + 1}`}
                   className="absolute right-1 top-1 z-10 flex h-5 w-5 cursor-pointer
                              items-center justify-center rounded-full border-0 bg-[#ef4444]
-                             text-xs font-bold text-white shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+                             text-[10px] font-bold text-white shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
                 >
-                  ✕
+                  <i className="fas fa-times" aria-hidden="true"></i>
                 </button>
               </div>
             ) : (
-              <i className="far fa-image text-2xl text-[#ccc]"></i>
+              <i className="far fa-image text-2xl text-[#ccc]" aria-hidden="true"></i>
             )}
           </div>
         ))}

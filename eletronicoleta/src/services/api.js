@@ -155,13 +155,11 @@ export function urlDaFotoDePerfil(usuario) {
  *                          mensagem do erro é a que o back-end devolveu.
  */
 export async function requisitar(url, { metodo = "GET", corpo, autenticando = false } = {}) {
-  /* FormData (upload de fotos) vai como está e SEM Content-Type: quem monta o
-     cabeçalho é o navegador, porque ele precisa incluir a "fronteira" que
-     separa os arquivos. Escrito à mão, o servidor não consegue ler o envio. */
   const ehFormulario = corpo instanceof FormData;
 
   const resposta = await fetch(url, {
     method: metodo,
+    credentials: "include",
     headers: corpo && !ehFormulario ? { "Content-Type": "application/json" } : undefined,
     body: corpo ? (ehFormulario ? corpo : JSON.stringify(corpo)) : undefined,
   });
