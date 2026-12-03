@@ -1,12 +1,12 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CARTAO_COLETA, CAMPO_SIMPLES } from "./estilos";
 
-/** Tipos de resíduo aceitos, com o emoji que aparece na lista. */
+/** Tipos de resíduo aceitos, com o ícone Font Awesome que aparece na lista. */
 const TIPOS_DE_RESIDUO = [
-  { valor: "Computadores", rotulo: "🖥️ Computadores" },
-  { valor: "Celulares", rotulo: "📱 Celulares" },
-  { valor: "Perifericos", rotulo: "⌨️ Periféricos" },
-  { valor: "Eletrodomesticos", rotulo: "🎰 Eletrodomésticos" },
+  { valor: "Computadores", rotulo: "Computadores", icone: "fa-desktop" },
+  { valor: "Celulares", rotulo: "Celulares", icone: "fa-mobile-screen-button" },
+  { valor: "Perifericos", rotulo: "Periféricos", icone: "fa-keyboard" },
+  { valor: "Eletrodomesticos", rotulo: "Eletrodomésticos", icone: "fa-plug" },
 ];
 
 /** Opções de porte, com o ícone correspondente ao volume. */
@@ -27,7 +27,32 @@ const QUANTIDADE_MAXIMA = 100;
  * @param {Function} setFormData Atualiza o formulário (usado pelo contador e pelo porte).
  * @param {Function} handleChange Tratador padrão dos campos de texto e seleção.
  */
-const InfoLixo = ({ formData, setFormData, handleChange }) => {
+const InfoLixo = ({ formData, setFormData }) => {
+  const [listaAberta, setListaAberta] = useState(false);
+  const seletorRef = useRef(null);
+
+  const tipoAtual =
+    TIPOS_DE_RESIDUO.find((t) => t.valor === formData.tipo_residuo) ??
+    TIPOS_DE_RESIDUO[0];
+
+  useEffect(() => {
+    const fecharAoClicarFora = (evento) => {
+      if (seletorRef.current && !seletorRef.current.contains(evento.target)) {
+        setListaAberta(false);
+      }
+    };
+    const fecharNoEsc = (evento) => {
+      if (evento.key === "Escape") setListaAberta(false);
+    };
+
+    document.addEventListener("mousedown", fecharAoClicarFora);
+    document.addEventListener("keydown", fecharNoEsc);
+    return () => {
+      document.removeEventListener("mousedown", fecharAoClicarFora);
+      document.removeEventListener("keydown", fecharNoEsc);
+    };
+  }, []);
+
   /** Soma ou subtrai itens, sem sair dos limites. */
   const alterarQuantidade = (variacao) => {
     setFormData((anterior) => ({
@@ -47,23 +72,67 @@ const InfoLixo = ({ formData, setFormData, handleChange }) => {
           dois controles pela base, já que os rótulos têm alturas diferentes.
           No celular um embaixo do outro: lado a lado o tipo era cortado. */}
       <div className="mb-5 mt-6 flex flex-col gap-4 sm:mt-11 sm:flex-row sm:items-end">
-        <div className="sm:flex-[2]">
+        <div className="relative sm:flex-[2]" ref={seletorRef}>
           <label htmlFor="tipo_residuo">
             <i className="fas fa-desktop"></i> Tipo de Equipamento
           </label>
-          <select
+          <button
             id="tipo_residuo"
-            name="tipo_residuo"
-            value={formData.tipo_residuo}
-            onChange={handleChange}
-            className={CAMPO_SIMPLES}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={listaAberta}
+            onClick={() => setListaAberta((aberta) => !aberta)}
+            className={`${CAMPO_SIMPLES} flex h-[42px] cursor-pointer items-center justify-between text-left`}
           >
-            {TIPOS_DE_RESIDUO.map((tipo) => (
-              <option key={tipo.valor} value={tipo.valor}>
-                {tipo.rotulo}
-              </option>
-            ))}
-          </select>
+            <span className="flex items-center gap-2.5">
+              <i className={`fas ${tipoAtual.icone} w-4 text-center text-[#3d8c3d]`}></i>
+              <span>{tipoAtual.rotulo}</span>
+            </span>
+            <i
+              className={`fas fa-chevron-down text-xs text-[#6b7280] transition-transform duration-200 ${
+                listaAberta ? "rotate-180" : ""
+              }`}
+            ></i>
+          </button>
+
+          {listaAberta && (
+            <ul
+              role="listbox"
+              aria-labelledby="tipo_residuo"
+              className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-[#ddd] bg-white shadow-lg"
+            >
+              {TIPOS_DE_RESIDUO.map((tipo) => {
+                const selecionado = tipo.valor === tipoAtual.valor;
+
+                return (
+                  <li key={tipo.valor} role="option" aria-selected={selecionado}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData((anterior) => ({
+                          ...anterior,
+                          tipo_residuo: tipo.valor,
+                        }));
+                        setListaAberta(false);
+                      }}
+                      className={`flex w-full cursor-pointer items-center gap-2.5 border-0 px-3 py-2.5 text-left text-sm transition-colors ${
+                        selecionado
+                          ? "bg-[#3d8c3d] font-semibold text-white"
+                          : "bg-white text-[#333] hover:bg-[#f3f4f6]"
+                      }`}
+                    >
+                      <i
+                        className={`fas ${tipo.icone} w-4 text-center ${
+                          selecionado ? "text-white" : "text-[#3d8c3d]"
+                        }`}
+                      ></i>
+                      <span>{tipo.rotulo}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
         <div className="sm:min-w-[140px] sm:flex-1">
