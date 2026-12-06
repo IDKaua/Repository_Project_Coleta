@@ -1,0 +1,66 @@
+name: ecotech
+
+services:
+  ecotech-db:
+    image: postgres:16-alpine
+    container_name: ecotech-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: America/Maceio
+    ports:
+      - "5433:5432"
+    volumes:
+      - ecotech_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecotech-net
+
+  ecotech-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ecotech-backend
+    restart: unless-stopped
+    depends_on:
+      ecotech-db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://ecotech-db:5432/${DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      APP_JWT_SECRET: ${JWT_SECRET}
+      APP_CORS_ORIGENS: ${CORS_ORIGENS}
+      CORS_ORIGENS: ${CORS_ORIGENS}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 5MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 16MB
+      TZ: America/Maceio
+    networks:
+      - ecotech-net
+
+  ecotech-frontend:
+    build:
+      context: ./eletronicoleta
+      dockerfile: Dockerfile
+    container_name: ecotech-frontend
+    restart: unless-stopped
+    depends_on:
+      - ecotech-backend
+    ports:
+      - "8081:80"
+    networks:
+      - ecotech-net
+
+volumes:
+  ecotech_pgdata:
+
+networks:
+  ecotech-net:
+    driver: bridge
